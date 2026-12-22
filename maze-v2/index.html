@@ -306,18 +306,15 @@ dialog strong{color:#294b91}
 #iqPhase b{color:var(--ink);font-weight:600}
 #iqPhase .current b,#iqPhase .current{color:#2054bd}
 #iqPanels{margin-top:16px}
-#iqPanels .mapbox{width:min(calc(100% - 28px),538px,58vh);min-width:min(calc(100% - 28px),395px);margin:12px auto 0;border-radius:12px;overflow:hidden}
 #iqCell{min-width:106px}
 #iqToggle{font-size:13px;font-weight:550;background:#f2f6fc;color:#27477a;padding-inline:10px}
 #iqToggle:hover{background:#e2ebfc}
-#iqBoard svg{display:block}
-#iqBoard .iq-arrow{color:#28476b}
-#iqBoard .tile[aria-pressed=true] rect{stroke:var(--blue);stroke-width:2.6;fill:#d3e3ff}
-#iqBoard .tile:hover rect{stroke:#286cf1;stroke-width:2.6}
-#iqBoard .tile path{pointer-events:none}
-#iqBoard.spotlight{background:#162b40}
+#iqBoard .iq-arrow{fill:var(--line)}
+#iqBoard.spotlight{background:#162b40;border-radius:12px;overflow:hidden}
 #iqBoard.spotlight .board>text{fill:#8ca2bb}
 #iqBoard.spotlight .tile{opacity:.29}
+#iqBoard.spotlight .sample{opacity:.58}
+#iqBoard.spotlight .iq-arrow{fill:#0c243d}
 #iqBoard.spotlight .tile:hover{opacity:.55}
 #iqBoard.spotlight .tile:hover rect{stroke:white}
 #iqBoard.spotlight .tile.current{opacity:0}
@@ -388,7 +385,6 @@ dialog strong{color:#294b91}
  .iq-time{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
  .iq-track{grid-column:1/-1;grid-row:2}
  #iqPhase{min-width:0}
- #iqPanels .mapbox{width:min(calc(100% - 28px),470px);min-width:0}
  #iqExperiment{grid-template-columns:1fr 1fr}
 }
 @media(max-width:620px){
@@ -423,7 +419,6 @@ dialog strong{color:#294b91}
  #iqMetrics{margin:0 9px 9px}
 }
 @media(max-width:420px){
- #iqPanels .mapbox{width:calc(100% - 16px)}
  #iqPanels .panel-title{padding-inline:10px;gap:4px}
  #iqMapTitle{font-size:15px}
  #iqPanels .actions{gap:4px}
@@ -691,30 +686,40 @@ function cellReadout(host,model,kind){
  host.querySelector(".readout").innerHTML='<select class="choice" aria-label="'+t("좌표 선택","Select cell")+'">'+options+'</select><dl aria-live="polite">'+first+info+'</dl>';
  host.querySelector("select").onchange=e=>inspectCell(Number(e.target.value),kind);
 }
-function drawMap(host,model,kind){
- const plain=kind==="demo", focused=plain&&mode!=="overview", weighted=view==="dice";
- const pieces=[], edges=[], symbols=[], labels=[];
- const text=(x,y,str,size,color,weight=500,align="middle")=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+align+'" dominant-baseline="central" fill="'+color+'" font-weight="'+weight+'">'+str+'</text>';
+const mapText=(x,y,str,size,color,weight=500,align="middle")=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+align+'" dominant-baseline="central" fill="'+color+'" font-weight="'+weight+'">'+str+'</text>';
+function mazeBase(kind,current){
+ const weighted=kind==="nn"||kind==="tab";
+ const pieces=[],symbols=[];
  for(let i=1;i<=14;i++){
-    pieces.push(text(14,Y(100+i),i,14,"#62748a"));
-    if(i<14)pieces.push(text(X(i*100+1),570,i,14,"#62748a"));
+    pieces.push(mapText(14,Y(100+i),i,14,"#62748a"));
+    if(i<14)pieces.push(mapText(X(i*100+1),570,i,14,"#62748a"));
  }
- const captions=[[101,Y(313),"end"],[X(211),Y(212)-1,"middle"],[509,Y(1210),"middle"],[550,Y(1314),"end"]];
  for(const s of cells){
     const x=X(s),y=Y(s), g=isGoal(s),r=g<0?0:goals[g].reward;
     const fill=r?({40:"#ffe4e6",60:"#ffefc9",80:"#dbeaff",100:"#d2f4e4"})[r]:"#e9eff5";
-    const events=plain&&g>=0?t("경로 보기","Show route"):t("칸 정보","Inspect");
+    const events=kind==="demo"&&g>=0?t("경로 보기","Show route"):t("칸 정보","Inspect");
     const attrs=' data-id="'+s+'" aria-label="'+events+' '+label(s)+(r?", +"+r:"")+'"';
-    pieces.push('<g class="tile'+(s===inspected?' current':'')+'" role="button"'+attrs+'><rect x="'+(x-19)+'" y="'+(y-18.7)+'" width="38" height="37.4" rx="5" fill="'+fill+'" stroke="'+(s===inspected?"#7993b9":"none")+'" stroke-width="2"/></g>');
+    pieces.push('<g class="tile'+(s===current?' current':'')+'" role="button"'+attrs+'><rect x="'+(x-19)+'" y="'+(y-18.7)+'" width="38" height="37.4" rx="5" fill="'+fill+'" stroke="'+(s===current?"#7993b9":"none")+'" stroke-width="2"/></g>');
     if(g>=0){
        symbols.push('<path transform="translate('+x+' '+y+') scale('+(weighted?.78:1)+')" d="'+shape(r)+'" fill="var(--r'+r+')" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>');
-       if(!weighted&&g<4){
-           const [cx,cy,anchor]=captions[g];
-           const str=plain?goals[g].count+t("회","×"):percent(model.weights[g]);
-           labels.push(text(cx,cy,str,16,"var(--line)",650,anchor));
-       }
     }else if(marks[s]){
-       symbols.push('<circle cx="'+x+'" cy="'+y+'" r="'+(weighted?10.8:14.5)+'" fill="'+(weighted&&s===inspected?"var(--blue)":"#192f4b")+'" stroke="white" stroke-width="1.5"/>'+text(x,y,marks[s],weighted?14:16,"white",700));
+       symbols.push('<circle cx="'+x+'" cy="'+y+'" r="'+(weighted?10.8:14.5)+'" fill="'+(weighted&&s===current?"var(--blue)":"#192f4b")+'" stroke="white" stroke-width="1.5"/>'+mapText(x,y,marks[s],weighted?14:16,"white",700));
+    }
+ }
+ return {pieces:pieces.join(""),symbols:symbols.join(""),weighted};
+}
+function drawMap(host,model,kind){
+ const plain=kind==="demo", focused=plain&&mode!=="overview";
+ const {pieces,symbols,weighted}=mazeBase(kind,inspected);
+ const edges=[],labels=[];
+ if(!weighted&&!focused){
+    const captions=[[101,Y(313),"end"],[X(211),Y(212)-1,"middle"],[509,Y(1210),"middle"],[550,Y(1314),"end"]];
+    for(const s of cells){
+       const g=isGoal(s);
+       if(g<0||g>=captions.length)continue;
+       const [cx,cy,anchor]=captions[g];
+       const str=plain?goals[g].count+t("회","×"):percent(model.weights[g]);
+       labels.push(mapText(cx,cy,str,16,"var(--line)",650,anchor));
     }
  }
  function edge(s,n,p){
@@ -741,7 +746,7 @@ function drawMap(host,model,kind){
     if(mode!=="manual")edges.push(poly(trace,8,.30));
     edges.push(poly(trace.slice(0,step+1),9,1));
  }
- const inner=pieces.join("")+'<g class="sample">'+edges.join("")+symbols.join("")+(focused?"":labels.join(""))+'</g>';
+ const inner=pieces+'<g class="sample">'+edges.join("")+symbols+labels.join("")+'</g>';
  if(!host.querySelector(".board")){
     host.innerHTML='<svg class="board" viewBox="0 0 570 592" role="group"></svg><div class="readout"></div>';
     host.querySelector("svg").addEventListener("click",e=>{
@@ -964,7 +969,7 @@ function play(){
 }
 // The public arrays contain seed means. The metrics were evaluated per seed before averaging.
 let iqData;
-const iq = {model:"all",tau:3,beta:3,cell:809,highlight:true};
+const iq = {model:"all",tau:3,beta:3,cell:809,highlight:false};
 function iqNames(){
  return {plain:t("미적용","Off"),qv:"Q · V",all:"Q · V · Actor"};
 }
@@ -1007,6 +1012,10 @@ const iqMode=p=>p.indexOf(Math.max(...p));
 // Fit the map to the available space while keeping the center on the actual cell.
 function iqLayout(){
  const board=$("iqBoard"),svg=board.querySelector("svg"),focus=$("iqFocus");
+ if(!iq.highlight){
+  svg.setAttribute("viewBox","0 0 570 592");
+  return;
+ }
  const w=board.clientWidth,h=board.clientHeight;
  if(!w||!h)return;
  const x=X(iq.cell),y=Y(iq.cell);
@@ -1022,28 +1031,15 @@ function iqLayout(){
 function iqBoard(pi,q){
  const s=iq.cell,board=$("iqBoard"),svg=board.querySelector("svg"),focus=$("iqFocus");
  const arrow=a=>'<path d="M0 10V-9 M-7 -2L0 -9L7 -2" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="rotate('+(a*90)+')"/>';
- const text=(x,y,str,size)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+'" font-weight="600" fill="#536781">'+str+'</text>';
- let drawing="";
- for(let i=1;i<=14;i++){
-  drawing+=text(14,Y(100+i),i,14);
-  if(i<=13)drawing+=text(X(i*100+1),570,i,14);
- }
- for(const id of cells){
-  const g=isGoal(id),r=g>=0?goals[g].reward:0;
-  const name=label(id)+(r?" +"+r:"");
-  drawing+='<g class="tile'+(id===s?' current':'')+'" role="button" data-id="'+id+'" aria-pressed="'+(id===s)+'" aria-label="'+name+'" transform="translate('+point(id)+')"><title>'+name+'</title>';
-  drawing+='<rect x="-18.5" y="-18.25" width="37" height="36.5" rx="5" fill="#e6eef8"/>';
-  if(r){
-   drawing+='<path transform="scale(.86)" d="'+shape(r)+'" fill="var(--r'+r+')" stroke="white" stroke-width="1.8"/>';
-  }else{
-   const best=iqMode(pi[iqData.cells.indexOf(id)]);
-   drawing+='<g class="iq-arrow" data-mode="'+best+'">'+arrow(best)+'</g>';
-   if(marks[id])drawing+=text(-12,-11,marks[id],10);
-  }
-  drawing+='</g>';
- }
+ const {pieces,symbols}=mazeBase("iql",s);
+ const modes=iqData.cells.map((id,i)=>{
+  const a=iqMode(pi[i]);
+  // Leave the landmark letters visible by putting their arrowheads on the circle rim.
+  const path=marks[id]?"M-6 -12L0 -20L6 -12Z":"M-2.5 10V-1H-8L0 -11L8 -1H2.5V10Z";
+  return '<g class="iq-arrow" data-source="'+id+'" data-mode="'+a+'" transform="translate('+point(id)+') rotate('+(a*90)+')"><path d="'+path+'" stroke="'+(marks[id]?"white":"none")+'" stroke-width="1.2" stroke-linejoin="round"/></g>';
+ }).join("");
  svg.setAttribute("aria-label",t("IQL 미로, 선택한 칸 ","IQL maze, selected cell ")+label(s));
- svg.innerHTML=drawing;
+ svg.innerHTML=pieces+'<g class="sample">'+symbols+modes+'</g>';
  board.classList.toggle("spotlight",iq.highlight);
  focus.hidden=!iq.highlight;
  const goal=isGoal(s);
