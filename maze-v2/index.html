@@ -834,7 +834,7 @@ function describeDice(){
     ["Network","MLP (32, 32), SiLU"],
     ["Input","[s, cos(Bs), sin(Bs)]"],
     ["RFF frequencies","32"],
-    ["σ",'<span class="sigma">'+rmed+'/2 = '+sigma+'</span><span class="candidates">'+t("다른 후보 ","Other candidates ")+rmed+'/3 = '+(2*dice.sigma/3).toFixed(5)+', '+rmed+'/5 = '+(2*dice.sigma/5).toFixed(5)+'</span>'],
+    ["σ",'<span class="sigma">{'+rmed+'/2, '+rmed+'/3, '+rmed+'/5}</span><small class="candidates">'+t("RFF-RND에서 제안한 parameter sweep입니다.","Parameter sweep proposed in RFF-RND.")+'</small>'],
     ["Batch size","<b>2,048</b>"],
     ["Optimizer","Adam"],
     ["Learning rate","3 × 10<sup>−4</sup>"],
