@@ -267,14 +267,36 @@ dialog strong{color:#294b91}
 #iqPhase b{color:var(--ink);font-weight:600}
 #iqPhase .current b,#iqPhase .current{color:#2054bd}
 #iqPanels{margin-top:16px}
-#iqPanels .mapbox{width:min(100%,480px,54vh);min-width:min(100%,381px)}
-#iqCell{min-width:110px}
+#iqPanels .mapbox{width:min(calc(100% - 28px),538px,58vh);min-width:min(calc(100% - 28px),395px);margin:12px auto 0;border-radius:12px;overflow:hidden}
+#iqCell{min-width:106px}
+#iqToggle{font-size:13px;font-weight:550;background:#f2f6fc;color:#27477a;padding-inline:10px}
+#iqToggle:hover{background:#e2ebfc}
 #iqBoard svg{display:block}
-#iqBoard .tile[aria-pressed=true] rect{stroke:var(--blue);stroke-width:2.6}
-#iqBoard .tile:hover rect{stroke:#1e57de}
-#iqBoard .tile path,#iqBoard .tile circle{pointer-events:none}
-#iqBoard .iq-map-note{position:absolute;right:3%;bottom:16%;width:34%;font-size:clamp(11px,2.8cqw,13px);color:var(--sub);line-height:1.55}
-#iqBoard .iq-map-note b{display:block;color:var(--ink);font-size:1.08em;margin-bottom:5px}
+#iqBoard .iq-arrow{color:#28476b}
+#iqBoard .tile[aria-pressed=true] rect{stroke:var(--blue);stroke-width:2.6;fill:#d3e3ff}
+#iqBoard .tile:hover rect{stroke:#286cf1;stroke-width:2.6}
+#iqBoard .tile path{pointer-events:none}
+#iqBoard.spotlight{background:#162b40}
+#iqBoard.spotlight .board>text{fill:#8ca2bb}
+#iqBoard.spotlight .tile{opacity:.29}
+#iqBoard.spotlight .tile:hover{opacity:.55}
+#iqBoard.spotlight .tile:hover rect{stroke:white}
+#iqBoard.spotlight .tile.current{opacity:0}
+#iqFocus{position:absolute;z-index:1;transform:translate(-50%,-50%);pointer-events:none;display:grid;align-items:center;justify-items:center;gap:clamp(3px,.9cqw,5px);grid-template-columns:5.35em 2.75em 5.35em;grid-template-areas:". up ." "left mid right" ". down .";font-size:clamp(12px,3.15cqw,16px);font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums;filter:drop-shadow(0 2px 5px #081a3544)}
+#iqFocus .iq-center{grid-area:mid;width:100%;aspect-ratio:1;display:grid;place-items:center;border:3px solid #ffcf65;border-radius:7px;background:#ffecb4;color:#694200}
+#iqFocus .iq-center svg{width:90%;height:90%}
+.iq-action{display:grid;place-items:center;width:5.35em;background:#f7fafc;border:1.5px solid #c2d2df;border-radius:8px;padding:.31em 0;gap:2px;color:#152c46;white-space:nowrap}
+.iq-action small{color:inherit;font-size:.84em;font-weight:600}
+.iq-action span{color:#3d597c;font-size:.91em}
+.iq-action.best{color:#074d39;background:#cbfae4;border-color:#42bf94;box-shadow:inset 0 0 0 1px #42bf94}
+.iq-action.best span{color:#075b40}
+.iq-action[data-dir="0"]{grid-area:up}
+.iq-action[data-dir="1"]{grid-area:right}
+.iq-action[data-dir="2"]{grid-area:down}
+.iq-action[data-dir="3"]{grid-area:left}
+#iqFocus.terminal{display:flex;background:white;border-radius:8px;padding:6px 9px;gap:5px}
+#iqFocus.terminal svg{width:1.6em;height:1.6em}
+#iqMapNote{padding:10px 20px 9px;line-height:1.5;text-align:center}
 .iq-inspect{display:flex;flex-direction:column}
 .iq-inspect .panel-title{padding-bottom:11px;min-height:60px}
 #iqCount{color:#375582;font-size:13px;font-weight:600;background:#edf3fb;border-radius:7px;padding:4px 9px}
@@ -327,7 +349,7 @@ dialog strong{color:#294b91}
  .iq-time{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
  .iq-track{grid-column:1/-1;grid-row:2}
  #iqPhase{min-width:0}
- #iqPanels .mapbox{width:min(100%,415px);min-width:0}
+ #iqPanels .mapbox{width:min(calc(100% - 28px),470px);min-width:0}
  #iqExperiment{grid-template-columns:1fr 1fr}
 }
 @media(max-width:620px){
@@ -362,8 +384,12 @@ dialog strong{color:#294b91}
  #iqMetrics{margin:0 9px 9px}
 }
 @media(max-width:420px){
- #iqBoard .iq-map-note{line-height:1.35;pointer-events:none}
- #iqBoard .iq-map-note span{display:none}
+ #iqPanels .mapbox{width:calc(100% - 16px)}
+ #iqPanels .panel-title{padding-inline:10px;gap:4px}
+ #iqMapTitle{font-size:15px}
+ #iqPanels .actions{gap:4px}
+ #iqToggle,#iqCell{font-size:12px;padding-inline:6px;min-width:0}
+ #iqMapNote{padding-inline:10px;font-size:12px}
  #iqInfo th{white-space:normal}
  #iqInfo th:last-child,#iqInfo td:last-child{width:31%}
  #iqInfo td:first-child span{width:13px}
@@ -452,8 +478,12 @@ dialog strong{color:#294b91}
  </div>
  <div class="pair" id="iqPanels">
   <section class="card mapcard">
-   <div class="line panel-title"><h2 id="iqMapTitle"></h2><select id="iqCell"></select></div>
-   <div class="mapbox" id="iqBoard"></div>
+   <div class="line panel-title"><h2 id="iqMapTitle"></h2><div class="actions"><button id="iqToggle" aria-controls="iqBoard"></button><select id="iqCell"></select></div></div>
+   <div class="mapbox" id="iqBoard">
+    <svg class="board" viewBox="0 0 570 592" role="group"></svg>
+    <div id="iqFocus" aria-hidden="true"></div>
+   </div>
+   <p class="note" id="iqMapNote"></p>
    <div class="legend" id="iqLegend"></div>
   </section>
   <section class="card iq-inspect">
@@ -794,7 +824,7 @@ function play(){
 }
 // The public arrays contain seed means. The metrics were evaluated per seed before averaging.
 let iqData;
-const iq = {model:"all",tau:3,beta:3,cell:809};
+const iq = {model:"all",tau:3,beta:3,cell:809,highlight:true};
 function iqNames(){
  return {plain:t("미적용","Off"),qv:"Q · V",all:"Q · V · Actor"};
 }
@@ -830,45 +860,74 @@ function iqOptions(){
  $("iqExploreNote").textContent=t("ε = 0.2에서는 매 스텝 20% 확률로 네 방향을 균등하게 고르고, 나머지 80%는 Actor에서 표집합니다. 선택한 정책을 고정해 계산했으며 온라인 학습은 하지 않았습니다.",
  "For ε = 0.2, choose uniformly among four directions 20% of the time and sample the actor otherwise. The policy stays fixed during evaluation. No online updates are made.");
 }
-function iqBoard(pi){
- const s=iq.cell,near=offsets.map(d=>s+d);
- const svg=$("iqBoard").querySelector("svg");
+const iqProb=p=>p===0?"≈0%":percent(p);
+const iqMode=p=>p.indexOf(Math.max(...p));
+
+// Keep all four labels inside the board, even at S and along the outer walls.
+// Fit the map to the available space while keeping the center on the actual cell.
+function iqLayout(){
+ const board=$("iqBoard"),svg=board.querySelector("svg"),focus=$("iqFocus");
+ const w=board.clientWidth,h=board.clientHeight;
+ if(!w||!h)return;
+ const x=X(iq.cell),y=Y(iq.cell);
+ const rx=focus.offsetWidth/2+8,ry=focus.offsetHeight/2+8;
+ const k=Math.min(w/570,h/592,(w-rx)/Math.max(x,570-x),(h-ry)/Math.max(y,592-y));
+ const cx=Math.max(rx,Math.min(w-rx,w/2+(x-285)*k));
+ const cy=Math.max(ry,Math.min(h-ry,h/2+(y-296)*k));
+ svg.setAttribute("viewBox",[x-cx/k,y-cy/k,w/k,h/k].join(" "));
+ focus.style.left=cx+"px";
+ focus.style.top=cy+"px";
+}
+
+function iqBoard(pi,q){
+ const s=iq.cell,board=$("iqBoard"),svg=board.querySelector("svg"),focus=$("iqFocus");
+ const arrow=a=>'<path d="M0 10V-9 M-7 -2L0 -9L7 -2" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="rotate('+(a*90)+')"/>';
+ const text=(x,y,str,size)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+'" font-weight="600" fill="#536781">'+str+'</text>';
  let drawing="";
- const text=(x,y,str,size,color,weight=550)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+'" font-weight="'+weight+'" fill="'+color+'">'+str+'</text>';
  for(let i=1;i<=14;i++){
-  drawing+=text(14,Y(100+i),i,14,"#62748a");
-  if(i<=13)drawing+=text(X(i*100+1),570,i,14,"#62748a");
+  drawing+=text(14,Y(100+i),i,14);
+  if(i<=13)drawing+=text(X(i*100+1),570,i,14);
  }
  for(const id of cells){
-  const n=near.indexOf(id),focus=id===s,lit=focus||n>=0;
   const g=isGoal(id),r=g>=0?goals[g].reward:0;
-  const fill=focus?"#224dc0":n>=0?"#deebff":"#566780";
-  const color=focus?"white":lit?"#183e95":"#c0cbdd";
-  const x=X(id),y=Y(id),state=iqData.cells.indexOf(id);
   const name=label(id)+(r?" +"+r:"");
-  drawing+='<g class="tile '+(focus?"current":lit?"neighbor":"dim")+'" role="button" data-id="'+id+'" aria-pressed="'+focus+'" aria-label="'+name+'"><title>'+name+'</title>';
-  drawing+='<rect x="'+(x-18.6)+'" y="'+(y-18.4)+'" width="37.2" height="36.8" rx="6" fill="'+fill+'" stroke="'+(lit?"#507ddc":"none")+'" stroke-width="1.4"/>';
+  drawing+='<g class="tile'+(id===s?' current':'')+'" role="button" data-id="'+id+'" aria-pressed="'+(id===s)+'" aria-label="'+name+'" transform="translate('+point(id)+')"><title>'+name+'</title>';
+  drawing+='<rect x="-18.5" y="-18.25" width="37" height="36.5" rx="5" fill="#e6eef8"/>';
   if(r){
-   drawing+='<path transform="translate('+x+' '+y+') scale(.86)" d="'+shape(r)+'" fill="var(--r'+r+')" stroke="white" stroke-width="1.8" opacity="'+(lit?1:.64)+'"/>';
-  }else if(marks[id]){
-   drawing+='<circle cx="'+x+'" cy="'+y+'" r="13" fill="'+(lit?"#183970":"#293e5e")+'"/>'+text(x,y,marks[id],16,"white",700);
-  }else if(focus){
-   drawing+='<circle cx="'+x+'" cy="'+y+'" r="6.5" fill="white"/>';
+   drawing+='<path transform="scale(.86)" d="'+shape(r)+'" fill="var(--r'+r+')" stroke="white" stroke-width="1.8"/>';
   }else{
-   const dist=pi[state],best=dist.indexOf(Math.max(...dist));
-   drawing+='<path d="M0 10V-9 M-7 -2L0 -9L7 -2" stroke="'+color+'" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate('+x+' '+y+') rotate('+(best*90)+')"/>';
+   const best=iqMode(pi[iqData.cells.indexOf(id)]);
+   drawing+='<g class="iq-arrow" data-mode="'+best+'">'+arrow(best)+'</g>';
+   if(marks[id])drawing+=text(-12,-11,marks[id],10);
   }
   drawing+='</g>';
  }
  svg.setAttribute("aria-label",t("IQL 미로, 선택한 칸 ","IQL maze, selected cell ")+label(s));
  svg.innerHTML=drawing;
+ board.classList.toggle("spotlight",iq.highlight);
+ focus.hidden=!iq.highlight;
+ const goal=isGoal(s);
+ focus.classList.toggle("terminal",goal>=0);
+ if(goal>=0){
+  const reward=goals[goal].reward;
+  focus.innerHTML=badge(reward)+'<strong>+'+reward+'</strong>';
+ }else{
+  const p=pi[iqData.cells.indexOf(s)],best=iqMode(p);
+  focus.innerHTML='<div class="iq-center" data-mode="'+best+'"><svg viewBox="-15 -15 30 30">'+arrow(best)+'</svg></div>'+
+   p.map((prob,a)=>'<div class="iq-action'+(a===best?' best':'')+'" data-dir="'+a+'"><strong><small>Q</small> '+fmt(q[a])+'</strong><span>'+iqProb(prob)+'</span></div>').join("");
+ }
  $("iqCell").value=s;
- $("iqMapNote").innerHTML='<b>'+t("칸을 선택하세요","Select a cell")+'</b>'+t("화살표는 평균 확률이 가장 높은 행동이에요.<span> 밝은 칸은 선택한 칸과 바로 옆의 통로예요.</span>","Arrows show the action with the highest mean probability.<span> Bright cells mark the selection and its neighbors.</span>");
+ $("iqToggle").textContent=iq.highlight?t("전체 보기","Overview"):t("선택 강조","Focus");
+ $("iqMapNote").textContent=iq.highlight&&goal<0?
+  t("각 방향에 Q값과 Actor 확률을 표시했어요. 화살표와 초록색은 최빈 행동이에요.","Each label shows Q above the actor probability. The arrow and green label mark the most likely action."):
+  t("화살표는 Actor의 최빈 행동이에요. 칸을 눌러 네 방향의 값을 확인하세요.","Arrows show the most likely actor action. Select a cell to inspect all four directions.");
+ iqLayout();
 }
 function iqReadout(critic,qstep,run,astep){
  const s=iq.cell,i=iqData.cells.indexOf(s),g=isGoal(s);
  const metric=run.metrics[astep],pi=run.pi[astep];
- iqBoard(pi);
+ const q=critic.q[qstep][i];
+ iqBoard(pi,q);
  $("iqLocation").textContent=label(s);
  $("iqMetrics").innerHTML=[["Return",fmt(metric.J)],[t("동쪽 +80","East +80"),percent(metric.goal_13_13)],[t("C 방문","Reach C"),percent(metric.C_visit)]].map(
   ([name,value])=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>').join("");
@@ -879,7 +938,7 @@ function iqReadout(critic,qstep,run,astep){
   $("iqNote").textContent=t("아래 수치는 S에서 출발한 정책 전체의 결과입니다.","The metrics below describe the full policy starting at S.");
   return;
  }
- const q=critic.q[qstep][i],v=critic.v[qstep][i],p=pi[i],counts=iqData.counts[i];
+ const v=critic.v[qstep][i],p=pi[i],counts=iqData.counts[i];
  const visits=counts.reduce((x,y)=>x+y,0);
  $("iqCount").textContent=visits?t("시연 "+visits+"회",visits+" demo visits"):t("시연 없음","No demonstrations");
  const head=[t("행동","Action"),t("다음 칸","Next cell"),"Q(s, a)",t("Actor 확률","Actor probability")];
@@ -888,7 +947,7 @@ function iqReadout(critic,qstep,run,astep){
   const dest=s+offsets[a],blocked=!cells.includes(dest);
   const direction=arrows[a]+" "+t(["위","오른쪽","아래","왼쪽"][a],["Up","Right","Down","Left"][a]);
   const next=blocked?t("벽 · 제자리","Wall · stay"):label(dest);
-  body+='<tr data-action="'+a+'" class="'+(p[a]===Math.max(...p)?"supported":"")+'"><td><span>'+direction[0]+'</span>'+direction.slice(2)+'</td><td>'+next+'</td><td>'+fmt(q[a])+'</td><td><div class="iq-pair"><span class="iq-bar"><i style="width:'+(p[a]*100)+'%"></i></span><b>'+(p[a]===0?'≈0%':percent(p[a]))+'</b></div></td></tr>';
+  body+='<tr data-action="'+a+'" class="'+(a===iqMode(p)?"supported":"")+'"><td><span>'+direction[0]+'</span>'+direction.slice(2)+'</td><td>'+next+'</td><td>'+fmt(q[a])+'</td><td><div class="iq-pair"><span class="iq-bar"><i style="width:'+(p[a]*100)+'%"></i></span><b>'+iqProb(p[a])+'</b></div></td></tr>';
  }
  $("iqInfo").innerHTML='<table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table><div class="iq-state"><strong>V(s)　'+fmt(v)+'</strong><span>'+t("시연 횟수","Demo counts")+'　'+arrows.map((a,k)=>a+' '+counts[k]).join("　")+'</span></div>';
  $("iqNote").textContent=t("Q와 Actor 확률은 seed 0–9 평균입니다. 시연 횟수가 0인 방향의 Q는 해당 행동을 직접 학습하지 않은 추정값입니다.","Q and action probabilities are means over seeds 0–9. When the demo count is zero, Q extrapolates to an unseen action.");
@@ -938,12 +997,17 @@ function updateIQL(){
 function drawIQL(){
  if(!iqData){
   iqData=JSON.parse($("iqlData").textContent);
-  $("iqBoard").innerHTML='<svg class="board" viewBox="0 0 570 592" role="group"></svg><div class="iq-map-note" id="iqMapNote"></div>';
+  new ResizeObserver(iqLayout).observe($("iqBoard"));
+  $("iqToggle").onclick=()=>{iq.highlight=!iq.highlight;updateIQL()};
   $("iqBoard").onclick=e=>{
    const tile=e.target.closest(".tile");
-   if(tile){iq.cell=Number(tile.dataset.id);updateIQL()}
+   if(!tile)return;
+   const id=Number(tile.dataset.id);
+   iq.highlight=id!==iq.cell||!iq.highlight;
+   iq.cell=id;
+   updateIQL();
   };
-  $("iqCell").onchange=e=>{iq.cell=Number(e.target.value);updateIQL()};
+  $("iqCell").onchange=e=>{iq.cell=Number(e.target.value);iq.highlight=true;updateIQL()};
   $("iqStep").oninput=updateIQL;
   all("#iql [data-at]").forEach(b=>b.onclick=()=>{$("iqStep").value=b.dataset.at;updateIQL()});
   for(const [id,key] of [["iqLN","model"],["iqTau","tau"],["iqBeta","beta"],["iqLnTable","model"],["iqBetaTable","beta"]]){
