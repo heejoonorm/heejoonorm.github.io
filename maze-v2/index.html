@@ -98,22 +98,22 @@ input[type=range]{accent-color:var(--blue);min-width:30px;width:100%}
 .dice-key strong{color:var(--ink);font-size:14px}
 .dice-key span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .dice-key svg{width:24px;height:16px}
-#dice .panel-title{padding-bottom:5px}
-#dice .up{font-size:14px;font-weight:600;color:#225277}
-#dice .board .tile.current rect{fill:#dceaff;stroke:var(--blue);stroke-width:2.5}
-#dice .weight{cursor:pointer;pointer-events:all}
-#dice .weight:hover polygon{stroke:var(--ink);stroke-width:1.4}
-#dice .choice{font-weight:650}
-#dice .readout{width:36%}
-#dice .readout dt{display:flex;gap:5px}
+#diceView .panel-title{padding-bottom:5px}
+#diceView .up{font-size:14px;font-weight:600;color:#225277}
+#diceView .board .tile.current rect{fill:#dceaff;stroke:var(--blue);stroke-width:2.5}
+#diceView .weight{cursor:pointer;pointer-events:all}
+#diceView .weight:hover polygon{stroke:var(--ink);stroke-width:1.4}
+#diceView .choice{font-weight:650}
+#diceView .readout{width:36%}
+#diceView .readout dt{display:flex;gap:5px}
 .dice-row{cursor:pointer}
 .dice-row:hover{background:#f6f9fb}
 .dice-row.active{background:#ecf2ff}
 .dice-row button{font-size:inherit;min-height:24px;padding:0;background:none;border:0}
 .dice-row td:nth-child(3),.dice-row td:nth-child(4){font-weight:650}
 .dice-row td:last-child{font-weight:400;color:var(--sub)}
-#dice .compare h2{padding:0}
-#dice .compare .line{padding:16px 20px 12px;flex-wrap:wrap;gap:5px 10px}
+#diceView .compare h2{padding:0}
+#diceView .compare .line{padding:16px 20px 12px;flex-wrap:wrap;gap:5px 10px}
 #diceError{font-size:13px;font-weight:600;color:#285473}
 .objective{margin-top:18px;padding:19px 22px 15px}
 html[lang=ko] .objective [lang=en],html[lang=en] .objective [lang=ko]{display:none}
@@ -257,14 +257,14 @@ dialog strong{color:#294b91}
  #motion .actions{width:100%}#motion .actions button{flex:1}
  .mapcard .under{padding:10px 13px}
  .compare .note{padding-inline:12px}
- #dice .compare .line{padding:14px 12px 9px}
- #dice .up{font-size:13px}
- #dice .readout{width:37%;right:3%}
+ #diceView .compare .line{padding:14px 12px 9px}
+ #diceView .up{font-size:13px}
+ #diceView .readout{width:37%;right:3%}
  #alphas button{font-size:13px;padding-inline:3px}
  #alphas b{padding-inline:4px}
  .dice-key{font-size:12px;gap:5px 11px}
  .dice-key svg{width:20px}
- #dice .compare :is(th,td){padding-inline:5px}
+ #diceView .compare :is(th,td){padding-inline:5px}
  .dice-row button{gap:2px}
 }
 @media(max-width:440px){
@@ -329,7 +329,7 @@ dialog strong{color:#294b91}
 .iq-picks>div{gap:10px}
 .iq-picks b{font-size:15px;font-weight:650}
 .iq-picks button{font-size:14px;padding-inline:12px;min-width:40px}
-#iql .control button[aria-pressed=true]{color:white;background:#213e76;box-shadow:0 1px 3px #213e7620}
+#iqlView .control button[aria-pressed=true]{color:white;background:#213e76;box-shadow:0 1px 3px #213e7620}
 .iq-time{margin-top:13px;padding-top:10px;border-top:1px solid var(--faint);gap:26px}
 .iq-total{gap:10px;font-weight:600;font-size:14px}
 #iqTotal,#bcTotal{font-size:21px;color:#1d479c;min-width:72px;text-align:right}
@@ -530,12 +530,13 @@ dialog strong{color:#294b91}
 </div></header>
 <main class="wrap">
  <div class="line navline">
-  <nav id="tabs"><button id="demoTab" aria-controls="demo"></button><button id="klTab" aria-controls="kl"></button><button id="diceTab" aria-controls="dice"></button><button id="iqlTab" aria-controls="iql"></button><button id="bcTab" aria-controls="iql"></button></nav>
+  <!-- Keep panel IDs distinct from URL fragments to avoid browser anchor scrolling. -->
+  <nav id="tabs"><button id="demoTab" aria-controls="demoView"></button><button id="klTab" aria-controls="klView"></button><button id="diceTab" aria-controls="diceView"></button><button id="iqlTab" aria-controls="iqlView"></button><button id="bcTab" aria-controls="iqlView"></button></nav>
   <div class="context" id="demoContext"></div>
   <div class="control" id="klAlphas" hidden><button data-kl-alpha="1">α = 1</button><button data-kl-alpha="2">α = 2</button></div>
   <div class="control" id="alphas" role="group" aria-label="Pearson α" hidden></div>
  </div>
- <section class="pair" id="demo">
+ <section class="pair" id="demoView">
   <div class="card mapcard" id="demoMap">
    <div class="line panel-title"><h2 id="mapTitle"></h2><button id="manual"></button></div>
    <div class="mapbox" id="demoBoard"></div>
@@ -554,7 +555,7 @@ dialog strong{color:#294b91}
    <div class="summary" id="demoSummary"></div>
   </div>
  </section>
- <section id="kl" hidden>
+ <section id="klView" hidden>
    <div class="pair" id="panels"></div>
    <section class="card objective" id="klObjective" aria-labelledby="klObjTitle">
     <div class="line"><h2 id="klObjTitle"><span lang="ko">학습 Objective</span><span lang="en">Training objective</span></h2><b id="klCoef"></b></div>
@@ -597,7 +598,7 @@ dialog strong{color:#294b91}
    </section>
    <section class="card compare"><h2 id="compareTitle"></h2><table id="compareTable"></table><p class="note" id="compareNote"></p></section>
  </section>
- <section id="dice" hidden>
+ <section id="diceView" hidden>
   <div class="card dice-key" id="diceLegend"></div>
   <div class="pair" id="dicePanels"></div>
   <section class="card objective" id="diceObjective" aria-labelledby="diceObjTitle">
@@ -694,7 +695,7 @@ B = randn(<em>32, 2</em>) / sigma  <i># fixed</i>
     <p class="note" id="ablationLink"></p>
   </section>
  </section>
- <section id="iql" hidden aria-labelledby="iqlTab">
+ <section id="iqlView" hidden aria-labelledby="iqlTab">
  <div class="card iq-config">
   <div class="iq-picks">
    <div><b>LayerNorm</b><div class="control" id="iqLN" role="group" aria-label="LayerNorm"></div></div>
@@ -1241,7 +1242,7 @@ function iqNames(){
 }
 function iqOptions(){
  const bc=view==="bc";
- $("iql").setAttribute("aria-labelledby",bc?"bcTab":"iqlTab");
+ $("iqlView").setAttribute("aria-labelledby",bc?"bcTab":"iqlTab");
  $("iqTime").hidden=$("iqlObjective").hidden=bc;
  for(const id of ["bcControls","bcTime","bcObjective","bcCompare","bcResults"])$(id).hidden=!bc;
  const names=iqNames();
@@ -1349,7 +1350,7 @@ function iqBoard(pi,values,directions){
   focus.innerHTML='<div class="iq-center" data-mode="'+best+'"><svg viewBox="-15 -15 30 30">'+arrow(i)+'</svg></div>'+
    p.map((prob,a)=>'<div class="iq-action'+(a===best?' best':'')+'" data-dir="'+a+'"><strong><small>Q</small> '+fmt(q[a])+'</strong><span>'+iqProb(prob)+'</span></div>').join("");
  }
- const closeHint=t("같은 칸을 다시 누르면 미로 전체가 보여요.","Select the same cell again to see the full maze.");
+ const closeHint=t("Esc를 누르거나 같은 칸을 다시 누르면 미로 전체가 보여요.","Press Esc or select the same cell again to see the full maze.");
  if(!iq.highlight){
   $("iqMapNote").textContent=iq.byQ?
    t("보라색 화살표는 Q값이 가장 높은 방향을 가리켜요. 최대 Q값이 클수록 크고 진해져요.","Purple arrows point to the highest Q value and grow larger and darker as it rises."):
@@ -1528,7 +1529,7 @@ function drawIQL(entering){
    updateIQL();
   };
   $("iqStep").oninput=updateIQL;
-  all("#iql [data-at]").forEach(b=>b.onclick=()=>{$("iqStep").value=b.dataset.at;updateIQL()});
+  all("#iqlView [data-at]").forEach(b=>b.onclick=()=>{$("iqStep").value=b.dataset.at;updateIQL()});
   for(const [id,key] of [["iqLN","model"],["iqTau","tau"],["iqBeta","beta"],["iqLnTable","model"],["iqBetaTable","beta"],["bcAlpha","alpha"],["bcTable","alpha"]]){
    $(id).onclick=e=>{
     const choice=e.target.closest("[data-index],[data-set]");
@@ -1559,11 +1560,11 @@ function show(){
  view=next;
  if(requested)run=requested;
  if(view==="kl")klAlpha=Number(hash.slice(-1));
- $("demo").hidden=$("demoContext").hidden=view!=="demo";
- $("kl").hidden=$("klAlphas").hidden=view!=="kl";
- $("dice").hidden=$("alphas").hidden=view!=="dice";
+ $("demoView").hidden=$("demoContext").hidden=view!=="demo";
+ $("klView").hidden=$("klAlphas").hidden=view!=="kl";
+ $("diceView").hidden=$("alphas").hidden=view!=="dice";
  const training=view==="iql"||view==="bc";
- $("iql").hidden=!training;
+ $("iqlView").hidden=!training;
  $("hint").textContent=training?t("칸을 선택하면 네 방향의 Q값과 Actor 확률을 볼 수 있어요.","Select a cell for all four Q values and action probabilities."):view==="dice"?t("칸이나 화살표를 누르면 두 지도에서 같은 행동의 w를 볼 수 있어요.","Select a cell or arrow to compare its weights on both maps."):t("칸을 누르면 방문 빈도와 그 칸에서의 행동 확률을 볼 수 있어요.","Select a cell to see visitation and action probabilities.");
  $("footModel").textContent="H = 50　·　γ = 0.99　·　"+(view==="bc"?"DICE weighted BC":view==="iql"?"Offline IQL":view==="dice"?"Pearson OptiDICE":"Tabular");
  syncButtons();
@@ -1608,9 +1609,22 @@ $("playBtn").onclick=play;
 $("scrub").oninput=e=>{stop();step=+e.target.value;drawDemo()};
 all("[data-a]").forEach(b=>b.onclick=()=>move(+b.dataset.a));
 document.addEventListener("keydown",e=>{
- if($("rules").open||e.target.matches("select,input,textarea")||e.target.isContentEditable||e.altKey||e.ctrlKey||e.metaKey)return;
- if(view==="iql"||view==="bc"){
-  if(e.shiftKey||e.defaultPrevented||!["ArrowLeft","ArrowRight"].includes(e.key))return;
+ if($("rules").open||e.defaultPrevented||e.isComposing||e.target.matches("select,textarea,input:not([type=range])")||e.target.isContentEditable||e.altKey||e.ctrlKey||e.metaKey)return;
+ const training=view==="iql"||view==="bc";
+ if(e.key==="Escape"){
+  if(training){
+   if(!iq.highlight)return;
+   iq.highlight=false;
+   updateIQL();
+  }else{
+   reset();
+   show();
+  }
+  return;
+ }
+ if(e.target.matches("input"))return;
+ if(training){
+  if(e.shiftKey||!["ArrowLeft","ArrowRight"].includes(e.key))return;
   e.preventDefault();
   const slider=$(view==="bc"?"bcStep":"iqStep");
   const previous=slider.value;
@@ -1620,7 +1634,6 @@ document.addEventListener("keydown",e=>{
   return;
  }
  if(view!=="demo")return;
- if(e.key==="Escape"){reset();drawDemo();drawTable()}
  const a=["ArrowUp","ArrowRight","ArrowDown","ArrowLeft"].indexOf(e.key);
  if(mode==="manual"&&a>=0){e.preventDefault();move(a)}
 });
