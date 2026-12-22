@@ -343,24 +343,29 @@ dialog strong{color:#294b91}
 #iqPhase div{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:var(--sub)}
 #iqPhase b{color:var(--ink);font-weight:600}
 #iqPhase .current b,#iqPhase .current{color:#2054bd}
-#iqPanels{margin-top:16px}
-#iqBoard .iq-arrow{color:#424b55}
+#iqPanels{margin-top:16px;--arrow-color:#424b55}
+#iqPanels.q-arrows{--arrow-color:#7041be}
+.iq-arrow-picker{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:var(--sub)}
+#iqArrows button{min-width:62px;font-weight:600}
+#iqPanels #iqArrows button[aria-pressed=true]{background:var(--arrow-color)}
+#iqBoard .iq-arrow{color:var(--arrow-color)}
 #iqBoard.spotlight{background:#162b40;border-radius:12px;overflow:hidden}
 #iqBoard.spotlight .board>text{fill:#8ca2bb}
 #iqBoard.spotlight .tile{opacity:.29}
 #iqBoard.spotlight .sample{opacity:.58}
-#iqBoard.spotlight .iq-arrow{color:#102334}
 #iqBoard.spotlight .tile:hover{opacity:.55}
 #iqBoard.spotlight .tile:hover rect{stroke:white}
 #iqBoard.spotlight .tile.current{opacity:0}
 #iqFocus{position:absolute;z-index:1;transform:translate(-50%,-50%);pointer-events:none;display:grid;align-items:center;justify-items:center;gap:clamp(3px,.9cqw,5px);grid-template-columns:5.35em 2.75em 5.35em;grid-template-areas:". up ." "left mid right" ". down .";font-size:clamp(12px,3.15cqw,16px);font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums;filter:drop-shadow(0 2px 5px #081a3544)}
-#iqFocus .iq-center{grid-area:mid;width:100%;aspect-ratio:1;display:grid;place-items:center;border:3px solid #ffcf65;border-radius:7px;background:#ffecb4;color:#343b43}
+#iqFocus .iq-center{grid-area:mid;width:100%;aspect-ratio:1;display:grid;place-items:center;border:3px solid #ffcf65;border-radius:7px;background:#ffecb4;color:var(--arrow-color)}
 #iqFocus .iq-center svg{width:90%;height:90%}
 .iq-action{display:grid;place-items:center;width:5.35em;background:#f7fafc;border:1.5px solid #c2d2df;border-radius:8px;padding:.31em 0;gap:2px;color:#152c46;white-space:nowrap}
 .iq-action small{color:inherit;font-size:.84em;font-weight:600}
 .iq-action span{color:#3d597c;font-size:.91em}
 .iq-action.best{color:#074d39;background:#cbfae4;border-color:#42bf94;box-shadow:inset 0 0 0 1px #42bf94}
 .iq-action.best span{color:#075b40}
+.q-arrows .iq-action.best{color:#4e2594;background:#ede3ff;border-color:#9972e3;box-shadow:inset 0 0 0 1px #9972e3}
+.q-arrows .iq-action.best span{color:#51288b}
 .iq-action[data-dir="0"]{grid-area:up}
 .iq-action[data-dir="1"]{grid-area:right}
 .iq-action[data-dir="2"]{grid-area:down}
@@ -378,6 +383,9 @@ dialog strong{color:#294b91}
 #iqInfo td:last-child{width:36%}
 #iqInfo .supported td{background:#edf4ff;color:#204caa}
 #iqInfo .supported td:first-child{box-shadow:inset 3px 0 var(--blue)}
+.q-arrows #iqInfo .supported td{background:#f3edff;color:#54249b}
+.q-arrows #iqInfo .supported td:first-child{box-shadow:inset 3px 0 var(--arrow-color)}
+.q-arrows #iqInfo .supported td:first-child span{color:var(--arrow-color)}
 .iq-pair{gap:8px;justify-content:flex-end}
 .iq-pair b{min-width:61px;font-size:14px}
 .iq-bar{flex:1;background:#dfe8f4;height:7px;border-radius:7px;overflow:hidden}
@@ -457,6 +465,8 @@ dialog strong{color:#294b91}
 }
 @media(max-width:420px){
  #iqPanels .panel-title{padding-inline:10px;gap:4px}
+ #iqArrowLabel{display:none}
+ #iqArrows button{min-width:48px;padding-inline:7px}
  #iqMapNote{padding-inline:10px;font-size:12px}
  #iqInfo th{white-space:normal}
  #iqInfo th:last-child,#iqInfo td:last-child{width:31%}
@@ -680,7 +690,16 @@ B = randn(<em>32, 2</em>) / sigma  <i># fixed</i>
  </div>
  <div class="pair" id="iqPanels">
   <section class="card mapcard">
-   <div class="line panel-title"><h2 id="iqMapTitle"></h2></div>
+   <div class="line panel-title">
+    <h2 id="iqMapTitle"></h2>
+    <div class="iq-arrow-picker">
+     <span id="iqArrowLabel"></span>
+     <div class="control" id="iqArrows" role="group" aria-labelledby="iqArrowLabel">
+      <button id="iqActorArrows" aria-controls="iqBoard iqInfo"></button>
+      <button id="iqQArrows" aria-controls="iqBoard iqInfo"></button>
+     </div>
+    </div>
+   </div>
    <div class="mapbox" id="iqBoard">
     <svg class="board" viewBox="0 0 570 592" role="group"></svg>
     <div id="iqFocus" aria-hidden="true"></div>
@@ -1161,7 +1180,7 @@ function play(){
 }
 // The public arrays contain seed means. The metrics were evaluated per seed before averaging.
 let iqData,bcData;
-const iq = {model:"all",tau:3,beta:3,cell:809,highlight:false};
+const iq = {model:"all",tau:3,beta:3,cell:809,highlight:false,byQ:false};
 function iqNames(){
  return {plain:t("미적용","Off"),qv:"Q · V",all:"Q · V · Actor"};
 }
@@ -1185,6 +1204,9 @@ function iqOptions(){
   $("bcNote").textContent=t("첫 행은 추가 학습 전 IQL 정책입니다. 각 α를 누르면 해당 정책의 지도와 다른 표가 함께 바뀝니다.","The first row is the starting IQL policy. Select an α to update the map and the other tables.");
  }
  $("iqMapTitle").textContent=t("상태별 정책","Policy by state");
+ $("iqArrowLabel").textContent=t("화살표 기준","Arrows");
+ $("iqActorArrows").textContent=t("Actor 확률","Actor");
+ $("iqQArrows").textContent=t("Q값","Q value");
  $("iqTimeLabel").textContent=t("오프라인 업데이트","Offline updates");
  $("iqLegend").innerHTML=[40,60,80,100].map(r=>'<span>'+badge(r)+'+'+r+'</span>').join("");
  $("iqExpTitle").textContent=t("실험 설정","Experiment settings");
@@ -1212,7 +1234,6 @@ function iqOptions(){
  "For ε = 0.2, choose uniformly among four directions 20% of the time and sample the actor otherwise. The policy stays fixed during evaluation. No online updates are made.");
 }
 const iqProb=p=>p===0?"≈0%":percent(p);
-const iqMode=p=>p.indexOf(Math.max(...p));
 
 // Keep all four labels inside the board, even at S and along the outer walls.
 // Fit the map to the available space while keeping the center on the actual cell.
@@ -1234,15 +1255,19 @@ function iqLayout(){
  focus.style.top=cy+"px";
 }
 
-function iqBoard(pi,q){
+function iqBoard(pi,q,directions){
  const s=iq.cell,board=$("iqBoard"),svg=board.querySelector("svg"),focus=$("iqFocus");
+ $("iqPanels").classList.toggle("q-arrows",iq.byQ);
+ pressed("iqActorArrows",!iq.byQ);
+ pressed("iqQArrows",iq.byQ);
  const arrow=a=>'<path d="M0 9V-9 M-6.5 -2.5L0 -9L6.5 -2.5" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="rotate('+(a*90)+')"/>';
  const {pieces,symbols}=mazeBase("iql",s);
  const modes=iqData.cells.map((id,i)=>{
-  const a=iqMode(pi[i]);
+  const a=directions[i];
   return '<g class="iq-arrow" data-source="'+id+'" data-mode="'+a+'" transform="translate('+point(id)+')">'+arrow(a)+'</g>';
  }).join("");
- svg.setAttribute("aria-label",t("IQL 미로, 선택한 칸 ","IQL maze, selected cell ")+label(s));
+ const basis=iq.byQ?t("최대 Q값","Highest Q"):t("Actor 최빈 행동","Most likely actor action");
+ svg.setAttribute("aria-label",basis+t(" 기준 미로, 선택한 칸 "," maze, selected cell ")+label(s));
  svg.innerHTML=pieces+'<g class="sample">'+symbols+modes+'</g>';
  board.classList.toggle("spotlight",iq.highlight);
  focus.hidden=!iq.highlight;
@@ -1252,23 +1277,28 @@ function iqBoard(pi,q){
   const reward=goals[goal].reward;
   focus.innerHTML=badge(reward)+'<strong>+'+reward+'</strong>';
  }else{
-  const p=pi[iqData.cells.indexOf(s)],best=iqMode(p);
+  const i=iqData.cells.indexOf(s),p=pi[i],best=directions[i];
   focus.innerHTML='<div class="iq-center" data-mode="'+best+'"><svg viewBox="-15 -15 30 30">'+arrow(best)+'</svg></div>'+
    p.map((prob,a)=>'<div class="iq-action'+(a===best?' best':'')+'" data-dir="'+a+'"><strong><small>Q</small> '+fmt(q[a])+'</strong><span>'+iqProb(prob)+'</span></div>').join("");
  }
  const closeHint=t("같은 칸을 다시 누르면 미로 전체가 보여요.","Select the same cell again to see the full maze.");
  if(!iq.highlight){
-  $("iqMapNote").textContent=t("하늘색 칸은 시작점이고 화살표는 Actor의 최빈 행동이에요. 칸을 눌러 네 방향의 값을 확인하세요.","The light blue cell marks the start. Arrows show the most likely actor action. Select a cell to inspect all four directions.");
+  $("iqMapNote").textContent=iq.byQ?
+   t("보라색 화살표는 Q값이 가장 높은 방향이에요. 칸을 눌러 네 방향의 값을 확인하세요.","Purple arrows point to the action with the highest Q value. Select a cell to inspect all four directions."):
+   t("하늘색 칸은 시작점이고 회색 화살표는 Actor의 최빈 행동이에요. 칸을 눌러 네 방향의 값을 확인하세요.","The light blue cell marks the start. Gray arrows show the most likely actor action. Select a cell to inspect all four directions.");
  }else{
-  $("iqMapNote").textContent=goal>=0?closeHint:t("방향별로 Q값과 Actor 확률을 표시했어요. 초록색은 최빈 행동이에요. ","Each direction shows Q and the actor probability. Green marks the most likely action. ")+closeHint;
+  const hint=iq.byQ?t("보라색은 Q값이 가장 높은 방향이에요. ","Purple marks the highest Q value. "):
+   t("초록색은 Actor의 최빈 행동이에요. ","Green marks the most likely actor action. ");
+  $("iqMapNote").textContent=(goal>=0?"":hint)+closeHint;
  }
  iqLayout();
 }
 function iqReadout(critic,qstep,run,astep){
  const s=iq.cell,i=iqData.cells.indexOf(s),g=isGoal(s);
  const metric=run.metrics[astep],pi=run.pi[astep];
- const q=critic.q[qstep][i];
- iqBoard(pi,q);
+ const values=critic.q[qstep],q=values[i];
+ const directions=(iq.byQ?values:pi).map(row=>row.indexOf(Math.max(...row)));
+ iqBoard(pi,q,directions);
  $("iqLocation").textContent=label(s);
  $("iqMetrics").innerHTML=[["Return",fmt(metric.J)],[t("동쪽 +80","East +80"),percent(metric.goal_13_13)],[t("C 방문","Reach C"),percent(metric.C_visit)]].map(
   ([name,value])=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>').join("");
@@ -1288,10 +1318,11 @@ function iqReadout(critic,qstep,run,astep){
   const dest=s+offsets[a],blocked=!cells.includes(dest);
   const direction=arrows[a]+" "+t(["위","오른쪽","아래","왼쪽"][a],["Up","Right","Down","Left"][a]);
   const next=blocked?t("벽 · 제자리","Wall · stay"):label(dest);
-  body+='<tr data-action="'+a+'" class="'+(a===iqMode(p)?"supported":"")+'"><td><span>'+direction[0]+'</span>'+direction.slice(2)+'</td><td>'+next+'</td><td>'+fmt(q[a])+'</td><td><div class="iq-pair"><span class="iq-bar"><i style="width:'+(p[a]*100)+'%"></i></span><b>'+iqProb(p[a])+'</b></div></td></tr>';
+  body+='<tr data-action="'+a+'" class="'+(a===directions[i]?"supported":"")+'"><td><span>'+direction[0]+'</span>'+direction.slice(2)+'</td><td>'+next+'</td><td>'+fmt(q[a])+'</td><td><div class="iq-pair"><span class="iq-bar"><i style="width:'+(p[a]*100)+'%"></i></span><b>'+iqProb(p[a])+'</b></div></td></tr>';
  }
  $("iqInfo").innerHTML='<table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table><div class="iq-state"><strong>V(s)　'+fmt(v)+'</strong><span>'+t("시연 횟수","Demo counts")+'　'+arrows.map((a,k)=>a+' '+counts[k]).join("　")+'</span></div>';
  $("iqNote").textContent=t("Q와 Actor 확률은 seed 0–9 평균입니다. 시연 횟수가 0인 방향의 Q는 해당 행동을 직접 학습하지 않은 추정값입니다.","Q and action probabilities are means over seeds 0–9. When the demo count is zero, Q extrapolates to an unseen action.");
+ if(iq.byQ)$("iqNote").textContent+=t(" 아래 성과는 Actor 기준입니다."," The metrics below still evaluate the actor.");
 }
 
 function iqTables(astep){
@@ -1372,6 +1403,8 @@ function drawIQL(entering){
  if(!iqData){
   iqData=JSON.parse($("iqlData").textContent);
   new ResizeObserver(iqLayout).observe($("iqBoard"));
+  $("iqActorArrows").onclick=()=>{iq.byQ=false;updateIQL()};
+  $("iqQArrows").onclick=()=>{iq.byQ=true;updateIQL()};
   $("iqBoard").onclick=e=>{
    const tile=e.target.closest(".tile");
    if(!tile)return;
