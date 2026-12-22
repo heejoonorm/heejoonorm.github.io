@@ -416,6 +416,40 @@ dialog strong{color:#294b91}
 .iq-results tbody tr[data-set]{cursor:pointer}
 .iq-results tbody tr[data-set]:hover{background:#f5f8fd}
 .iq-results .note{line-height:1.65}
+#bcCompare .pair{border-block:1px solid var(--faint);gap:0}
+#bcCompare .pair>div{min-width:0}
+#bcCompare .pair>div+div{border-left:1px solid var(--faint)}
+#bcCompare .pair .line{padding-block:8px;min-height:53px}
+#bcCompare h3{font-size:15px;margin:0}
+#bcCell{color:#204caa;font-size:14px;width:auto}
+#bcCompare table{table-layout:fixed}
+#bcCompare th{white-space:normal}
+#bcCompare tbody th{background:white;color:var(--ink);font-weight:550}
+#bcCompare tr:last-child th[scope=row]{border-bottom:none}
+#bcCompare td:last-child{color:#204caa}
+#bcCompare .iq-bar{display:block;height:4px;margin-top:4px;background:#eaf0f7}
+#bcCompare td:nth-child(2) i{background:#8498b3}
+#bcPolicy td{padding-block:13px}
+#bcTerminal{padding:24px 18px;text-align:center}
+@media(min-width:876px){
+ #bcPolicy td{padding-block:18px}
+}
+@media(max-width:1040px){
+ #bcCompare :is(td,th){font-size:13px;padding-inline:6px}
+ #bcCompare :is(td,th):first-child{padding-left:12px}
+ #bcCompare :is(td,th):last-child{padding-right:12px}
+}
+@media(max-width:875px){
+ #bcCompare .pair>div+div{border-left:none;border-top:1px solid var(--faint)}
+}
+@media(max-width:440px){
+ #bcCompare :is(td,th){font-size:clamp(10.5px,3.15vw,12px);padding-inline:2px}
+ #bcCompare :is(td,th):first-child{padding-left:7px;width:23%}
+ #bcCompare :is(td,th):last-child{padding-right:7px;width:29%}
+ #bcCompare h3{font-size:14px}
+ #bcCompare .pair .line{padding-inline:9px;gap:5px}
+ #bcEval button{min-height:28px;padding:5px 7px}
+}
 @media(max-width:1070px){
  .iq-picks button{padding-inline:8px;min-width:33px}
  .iq-config{padding-inline:14px}
@@ -773,6 +807,27 @@ B = randn(<em>32, 2</em>) / sigma  <i># fixed</i>
  <section class="card iq-settings">
   <h2 id="iqExpTitle"></h2><dl id="iqExperiment"></dl>
   <p class="note" id="iqExpNote"></p>
+ </section>
+ <section class="card compare iq-results" id="bcCompare" aria-labelledby="bcCompareTitle" hidden>
+  <div class="line"><h2 id="bcCompareTitle"></h2><small id="bcCompareContext"></small></div>
+  <div class="pair">
+   <div>
+    <div class="line">
+     <h3 id="bcScoreTitle"></h3>
+     <div class="control" id="bcEval" role="group" aria-labelledby="bcScoreTitle">
+      <button id="bcActorOnly" aria-controls="bcScores" aria-pressed="true">ε = 0</button>
+      <button id="bcExplore" aria-controls="bcScores" aria-pressed="false">ε = 0.2</button>
+     </div>
+    </div>
+    <table id="bcScores" aria-labelledby="bcScoreTitle"></table>
+   </div>
+   <div>
+    <div class="line"><h3 id="bcPolicyTitle"></h3><small id="bcCell"></small></div>
+    <table id="bcPolicy" aria-labelledby="bcPolicyTitle bcCell"></table>
+    <p class="note" id="bcTerminal" hidden></p>
+   </div>
+  </div>
+  <p class="note" id="bcCompareNote"></p>
  </section>
  <section class="card compare iq-results" id="bcResults" hidden>
   <div class="line"><h2 id="bcTitle"></h2><small id="bcContext"></small></div>
@@ -1180,7 +1235,7 @@ function play(){
 }
 // The public arrays contain seed means. The metrics were evaluated per seed before averaging.
 let iqData,bcData;
-const iq = {model:"all",tau:3,beta:3,cell:809,highlight:false,byQ:false};
+const iq = {model:"all",tau:3,beta:3,cell:809,highlight:false,byQ:false,explore:false};
 function iqNames(){
  return {plain:t("미적용","Off"),qv:"Q · V",all:"Q · V · Actor"};
 }
@@ -1188,7 +1243,7 @@ function iqOptions(){
  const bc=view==="bc";
  $("iql").setAttribute("aria-labelledby",bc?"bcTab":"iqlTab");
  $("iqTime").hidden=$("iqlObjective").hidden=bc;
- for(const id of ["bcControls","bcTime","bcObjective","bcResults"])$(id).hidden=!bc;
+ for(const id of ["bcControls","bcTime","bcObjective","bcCompare","bcResults"])$(id).hidden=!bc;
  const names=iqNames();
  const put=(id,values,choice)=>$(id).innerHTML=values.map((v,i)=>
    '<button data-index="'+i+'" aria-pressed="'+(choice===i)+'">'+v+'</button>').join("");
@@ -1200,6 +1255,12 @@ function iqOptions(){
   $("bcWeight").textContent=t("Pearson DICE · 신경망 RFF + MLP","Pearson DICE · Neural RFF + MLP");
   $("bcTimeLabel").textContent=t("가중 BC 업데이트","Weighted BC updates");
   $("bcFrozen").textContent=t("IQL Q·V 고정 · Actor만 학습","IQL Q and V frozen · Actor only");
+  $("bcCompareTitle").textContent=t("Finetuning 전후 비교","Before and after finetuning");
+  $("bcScoreTitle").textContent=t("시작점 S에서의 평가","Evaluation from S");
+  $("bcPolicyTitle").textContent=t("선택한 칸의 Actor 확률","Actor at the selected cell");
+  $("bcCompareNote").textContent=t(
+   "변화는 반올림 전의 seed 0–9 평균으로 계산한 DICE − IQL입니다. ε는 시작점 평가에만 적용됩니다. 미로에서 칸을 눌러 Actor 확률을 비교하세요.",
+   "Change is DICE − IQL, using unrounded means over seeds 0–9. ε affects only evaluation from S. Select a cell to compare its actor probabilities.");
   $("bcTitle").textContent=t("α에 따른 결과","Results by α");
   $("bcNote").textContent=t("첫 행은 추가 학습 전 IQL 정책입니다. 각 α를 누르면 해당 정책의 지도와 다른 표가 함께 바뀝니다.","The first row is the starting IQL policy. Select an α to update the map and the other tables.");
  }
@@ -1333,6 +1394,45 @@ function iqReadout(critic,qstep,run,astep){
  if(iq.byQ)$("iqNote").textContent+=t(" 아래 성과는 Actor 기준입니다."," The metrics below still evaluate the actor.");
 }
 
+const rare=p=>p<1e-7?"≈0%":p<.01?(100*p).toFixed(p<.001?5:4)+"%":percent(p);
+function bcComparison(run,astep){
+ // BC step zero is the matching final IQL actor, independent of the IQL tab's slider.
+ const before=run.metrics[0],after=run.metrics[astep];
+ const prefix=iq.explore?"eps_":"";
+ pressed("bcActorOnly",!iq.explore);
+ pressed("bcExplore",iq.explore);
+ const head=first=>'<thead><tr><th scope="col">'+first+'</th><th scope="col">'+t("전 · IQL","Before · IQL")+
+  '</th><th scope="col">'+t("후 · DICE","After · DICE")+'</th><th scope="col">'+t("변화","Change")+'</th></tr></thead>';
+ const row=(name,x,y,isReturn)=>{
+  const diff=isReturn?y-x:100*(y-x);
+  const unit=isReturn?"":t("%p"," pp");
+  const digits=isReturn?2:Math.abs(diff)<.1?5:Math.abs(diff)<1?4:2;
+  const magnitude=Math.abs(diff).toFixed(digits);
+  const delta=diff===0?"0":Number(magnitude)===0?"≈0":(diff>0?"+":"−")+magnitude;
+  const cell=value=>{
+   const text=isReturn?fmt(value):rare(value);
+   const bar=isReturn?'':'<span class="iq-bar" aria-hidden="true"><i style="width:'+(100*value)+'%"></i></span>';
+   return '<td>'+text+bar+'</td>';
+  };
+  return '<tr><th scope="row">'+name+'</th>'+cell(x)+cell(y)+'<td>'+delta+unit+'</td></tr>';
+ };
+ const metrics=[["Return","J"],[t("동쪽 +80","East +80"),"goal_13_13"],[t("C 방문률","Reach C"),"C_visit"],
+  [t("최적 +100","Optimal +100"),"star100"],[t("빨간 세모","Red triangles"),"triangle"],[t("시간 초과","Timeout"),"timeout"]];
+ $("bcScores").innerHTML=head(t("지표","Metric"))+'<tbody>'+metrics.map(([name,key])=>
+  row(name,before[prefix+key],after[prefix+key],key==="J")).join("")+'</tbody>';
+ const i=iqData.cells.indexOf(iq.cell);
+ $("bcCell").textContent=label(iq.cell);
+ $("bcPolicy").hidden=i<0;
+ $("bcTerminal").hidden=i>=0;
+ if(i<0){
+  $("bcTerminal").textContent=t("종료 상태라 선택할 행동이 없습니다. 미로에서 다른 칸을 눌러 보세요.","This is a terminal state with no actions. Select another maze cell.");
+  return;
+ }
+ const names=t(["위","오른쪽","아래","왼쪽"],["Up","Right","Down","Left"]);
+ $("bcPolicy").innerHTML=head(t("행동","Action"))+'<tbody>'+arrows.map((arrow,a)=>
+  row(arrow+" "+names[a],run.pi[0][i][a],run.pi[astep][i][a],false)).join("")+'</tbody>';
+}
+
 function iqTables(astep){
  const bc=view==="bc";
  const tau=iqData.taus[iq.tau],beta=iqData.betas[iq.beta],names=iqNames();
@@ -1347,6 +1447,8 @@ function iqTables(astep){
  const scores=(m,last)=>'<td>'+fmt(m.J)+' ± '+fmt(m.J_sd)+'</td><td>'+percent(m.goal_13_13)+'</td><td>'+percent(m.C_visit)+'</td><td>'+last+'</td>';
  const row=(i,name,chosen,m,last)=>'<tr data-set="'+i+'" class="'+(chosen?"chosen":"")+'"><td><button aria-pressed="'+chosen+'">'+name+'</button></td>'+scores(m,last)+'</tr>';
  if(bc){
+  $("bcCompareContext").textContent=$("iqExploreContext").textContent;
+  bcComparison(iqRun(iq.model,iq.beta),astep);
   $("bcContext").textContent=ln+" · τ = "+tau+" · β = "+beta+" · BC "+bcData.steps[astep].toLocaleString("en-US")+t("회"," updates");
   const pre=iqData.actors[iq.model][iq.tau][iq.beta].metrics.at(-1);
   $("bcTable").innerHTML=header(["α","Return ± SD",east,visit,t("시간 초과","Timeout")])+
@@ -1364,7 +1466,6 @@ function iqTables(astep){
   return row(i,names[model],model===iq.model,m,Math.round(m.greedy_goal_13_13*10)+"/10");
  }).join("")+'</tbody>';
  const m=read(iq.model,iq.beta);
- const rare=p=>p<1e-7?"≈0%":p<.01?(100*p).toFixed(p<.001?5:4)+"%":percent(p);
  const metrics=[["Return","J",fmt],[east,"goal_13_13",percent],[visit,"C_visit",percent],
   [t("빨간 세모","Red triangles"),"triangle",rare],[t("최적 +100","Optimal +100"),"star100",rare]];
  $("iqExploreTable").innerHTML=header([t("지표","Metric"),"ε = 0","ε = 0.2"])+'<tbody>'+metrics.map(([name,key,format])=>
@@ -1405,6 +1506,11 @@ function drawIQL(entering){
   $("bcStep").max=bcData.steps.length-1;
   $("bcStep").value=$("bcStep").max;
   $("bcStep").oninput=updateIQL;
+  $("bcEval").onclick=e=>{
+   if(!e.target.matches("button"))return;
+   iq.explore=e.target.id==="bcExplore";
+   bcComparison(iqRun(iq.model,iq.beta),Number($("bcStep").value));
+  };
   all("#bcTime [data-bc-at]").forEach(b=>b.onclick=()=>{$("bcStep").value=bcData.steps.indexOf(+b.dataset.bcAt);updateIQL()});
  }
  if(view==="bc"&&entering)iq.alpha=bcData.alphas.indexOf(1);
