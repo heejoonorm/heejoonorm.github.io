@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Explore the 400 demonstrations and compare Joint KL and Action KL policies in maze_v2_261222.">
+<title>maze_v2_261222 · OccuTC</title>
+<style>
+:root{--ink:#162941;--sub:#52647a;--faint:#e0e6ed;--bg:#f5f7fa;--blue:#315bd5;--joint:#7041be;--action:#007a76;--r50:#cf3848;--r60:#bf7300;--r80:#196cce;--r100:#008455}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;word-break:keep-all}
+h1,h2,p,dl,dd{margin:0}button,select,input{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button,select{background:white;border:1px solid var(--faint);border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 12px;font-weight:600;font-size:14px}
+button:hover,select:hover{background:#f0f4f9}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #5685fb;outline-offset:2px}button svg,.icon{height:18px;width:18px;flex:none;vertical-align:middle}
+[hidden]{display:none!important}small,.note,footer{font-size:13px;color:var(--sub)}
+.wrap{width:min(1140px,94%);margin-inline:auto}
+header{background:white;border-bottom:1px solid var(--faint)}
+.line,.brand,.left,.control,nav,.legend,footer,.actions{display:flex;align-items:center}
+.line,footer{justify-content:space-between;gap:10px}.brand{gap:12px}.head{height:69px}
+.mark{background:#203c79;color:white;display:grid;place-items:center;border-radius:10px;width:36px;height:36px}
+.brand b{font-size:19px;letter-spacing:-.5px}.brand i{width:1px;height:19px;background:#ccd5df}
+h1{font:600 17px ui-monospace,"SFMono-Regular",Consolas,monospace;letter-spacing:-.5px}
+.left,.actions{gap:8px}.text{background:transparent;border:0;padding:6px 8px;color:var(--sub)}
+.navline{margin:18px 0 15px;min-height:45px;flex-wrap:wrap}
+nav{background:#e6ebf2;border-radius:12px;padding:4px;gap:3px}
+nav button{border:0;min-height:36px;font-size:15px;padding:6px 18px;color:var(--sub);background:none}
+nav button[aria-pressed=true]{color:#173d94;background:white;box-shadow:0 1px 4px #1526401c}
+.context{color:var(--sub);font-size:14px;display:flex;gap:13px;align-items:center}
+.context i,.legend i{width:3px;height:3px;border-radius:5px;background:#afbbc8}
+.control{gap:3px;background:#edf1f6;padding:3px;border-radius:9px}
+.control button{min-height:31px;padding:5px 11px;border:none;background:transparent;color:var(--sub);font-size:13px}
+.control [aria-pressed=true]{color:var(--ink);background:white;box-shadow:0 1px 4px #15264021}
+#lambdas{background:#e6ebf2}
+#lambdas button{min-width:76px;font-size:15px}
+#lambdas [aria-pressed=true],.primary{background:#213d77;color:white;border-color:#213d77}
+.primary:hover{background:#122e65}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
+.card{background:white;border-radius:17px;border:1px solid #dce3ec;box-shadow:0 3px 8px #22395e04;min-width:0}
+.panel-title{padding:17px 21px 0;flex-wrap:wrap;row-gap:7px}
+h2{font-size:19px;letter-spacing:-.4px;line-height:1.35}
+.mapbox{width:min(100%,580px,67vh);min-width:min(100%,402px);position:relative;margin:7px auto 0;aspect-ratio:570/592;container-type:inline-size}
+.mapbox>svg{display:block;width:100%;height:100%}
+.board text{font-family:inherit;pointer-events:none}
+.board .tile{cursor:pointer;touch-action:manipulation}
+.board .tile:hover rect,.board .tile:focus-visible rect{stroke:var(--ink);stroke-width:2}
+.board .sample{pointer-events:none}
+.readout{position:absolute;right:5%;width:33%;bottom:16%;font-size:clamp(11px,2.4cqw,14px);color:var(--sub)}
+.readout b{font-size:1.1em;color:var(--ink)}
+.readout .choice{width:100%;text-align:left;display:block;min-height:0;padding:0 3px 5px 0;font-size:1.04em;color:var(--ink);border:0;background-color:transparent;border-radius:0;border-bottom:1px solid var(--faint)}
+.readout dl{display:grid;grid-template-columns:1fr auto;row-gap:.25em;margin-top:.55em}
+.readout dd{color:var(--ink);font-weight:650;text-align:right}
+.legend{justify-content:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--sub);padding:1px 8px 13px;row-gap:4px}
+.legend span,.goal-name,.segment,.key{display:inline-flex;align-items:center;gap:5px}
+.legend .icon{width:17px}.legend .width{width:26px;height:0;border-top:4px solid var(--line);border-radius:2px}
+.mapcard{--line:var(--blue);display:flex;flex-direction:column}
+.mapcard .under{margin-top:auto;border-top:1px solid var(--faint);padding:13px 17px}
+.routecard{display:flex;flex-direction:column}
+.routecard .sub{margin:8px 21px 10px;min-height:22px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:right;padding:10px 10px;white-space:nowrap;border-bottom:1px solid #e9eef4}
+th{font-size:13px;background:#f7f9fc;color:var(--sub);font-weight:500;padding-block:8px}
+:is(th,td):first-child{text-align:left;padding-left:20px}
+:is(th,td):last-child{padding-right:21px}
+td:last-child{font-weight:650}
+.routecard td{height:clamp(43px,5.9vh,53px)}
+.routecard tbody tr{cursor:pointer}
+.routecard tbody tr:hover{background:#f4f7fd}
+.routecard tr.active{background:#ecf2ff;box-shadow:inset 3px 0 var(--blue)}
+.goal-name{border:0;background:none;font-size:14px;padding:0;min-height:24px}
+.goal-name:hover{background:none}
+.goal-name .icon{margin-right:2px}
+.pos{font-size:12px;color:var(--sub);font-weight:400;margin-left:5px}
+.count{display:inline-flex;align-items:center;gap:8px}
+.count i{width:37px;border-radius:4px;background:#e9eef8;height:5px;overflow:hidden}
+.count i::before{content:"";display:block;width:var(--w);height:100%;background:var(--blue)}
+.break td{background:#fafbfc;font-weight:500;color:var(--sub);font-size:12px;padding-block:6px;height:auto}
+.break{cursor:default!important}
+.routecard .note{padding:13px 21px;line-height:1.65}
+.summary{margin:auto 15px 15px;padding:13px 15px;border-radius:10px;background:#f0f4fa;gap:8px;display:flex;justify-content:space-between;align-items:center;color:#364e72;font-size:14px}
+.summary strong{font-size:20px;color:#213e76}
+.status{font-size:13px;line-height:1.5;flex:1;color:var(--sub)}
+#motion .line{flex-wrap:wrap}
+#motion .actions button{white-space:nowrap}
+#motion .details{margin-top:9px;display:flex;align-items:center;gap:10px}
+input[type=range]{accent-color:var(--blue);min-width:30px;width:100%}
+#steps{white-space:nowrap;font-size:13px;font-weight:600}
+#arrows{justify-content:center;gap:8px;margin-top:10px}
+#arrows button{min-width:48px;font-size:19px;line-height:1;height:42px}
+.kl .panel-title{padding-bottom:6px}
+.kl h2,.kl .up{color:var(--line)}
+.kl .up{font-size:16px;font-weight:650}
+.metrics{display:flex;justify-content:space-around;align-items:center;gap:5px}
+.metrics div{text-align:center}
+.metrics dd{font-size:20px;font-weight:650}
+.metrics dt{font-size:13px;color:var(--sub)}
+.compare{margin-top:18px;padding-bottom:15px}
+.compare h2{padding:17px 21px 13px}
+.compare .note{padding:12px 21px 0}
+.compare td{padding-block:8px}
+.compare tr:last-child td{border-bottom:none}
+#compareTable td:nth-child(3){color:var(--joint);font-weight:650}
+#compareTable td:nth-child(4){color:var(--action);font-weight:650}
+footer{padding:15px 4px 28px;flex-wrap:wrap;line-height:1.6}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:600}
+dialog{color:var(--ink);padding:24px;border:0;border-radius:18px;max-width:min(530px,94%);box-shadow:0 25px 110px #13233830;line-height:1.65}
+dialog::backdrop{background:#0b1d365c}
+dialog p{margin:15px 0 0}
+dialog strong{color:#294b91}
+.dialog-close{font-size:23px;height:36px;width:36px}
+@media(max-width:1040px){
+ .wrap{width:96%}.pair{gap:12px}
+ th,td{padding-inline:6px}
+ :is(th,td):first-child{padding-left:13px}:is(th,td):last-child{padding-right:13px}
+ .count i{display:none}
+ .panel-title{padding-inline:14px}.pos{font-size:11px}
+ .mapcard .under{padding:12px}
+}
+@media(max-width:875px){
+ .wrap{width:min(96%,652px)}
+ .pair{grid-template-columns:minmax(0,1fr)}
+ .mapbox{width:min(100%,540px);min-width:0}
+ .context{font-size:13px;gap:8px}
+ .count i{display:block}
+ .navline{margin:12px 0}.head{height:59px}
+ .panel-title{padding-top:14px}
+ .legend{gap:10px;padding-bottom:10px}
+}
+@media(max-width:620px){
+ .wrap{width:calc(100% - 20px)}
+ .brand{gap:8px}.brand b,.brand i{display:none}h1{font-size:14px}
+ .mark{width:30px;height:30px;border-radius:8px}
+ nav button{font-size:14px;padding:6px 10px}.context{gap:7px}
+ .navline{gap:9px}
+ #lambdas button{font-size:14px;min-width:50px;padding:4px 7px}
+ #demoContext{display:none}
+ .head .actions{gap:0}
+ .head .text{font-size:13px;padding-inline:6px}
+ .card{border-radius:13px}.legend{font-size:12px}
+ h2{font-size:17px}
+ .control button{font-size:12px;padding-inline:9px}
+ .routecard .note,.routecard .sub{padding-inline:14px;margin-inline:0}
+ th,td,.goal-name{font-size:13px}
+ .count i{display:none}.pos{display:block;margin-left:25px}
+ .routecard td{height:auto}
+ .routecard .summary{margin:0 11px 11px}
+ .compare .pos{display:none}
+ .status{flex-basis:100%}
+ .metrics dd{font-size:18px}
+ .readout{right:4%;width:35%;bottom:16%;line-height:1.35}
+ #motion .actions{width:100%}#motion .actions button{flex:1}
+ .mapcard .under{padding:10px 13px}
+ .compare .note{padding-inline:12px}
+}
+@media(max-width:440px){
+ .head .icon,.navline nav svg{display:none}
+ .navline nav{flex:1}.navline nav button{flex:1;white-space:nowrap;font-size:13px;padding-inline:6px}
+ .legend{gap:7px}.legend .icon{width:15px}
+ .legend span{gap:2px}
+ .readout{font-size:10.6px;bottom:15%}
+ .kl .up{font-size:14px}
+ .control button{padding-inline:6px}
+ #lambdas button{min-width:42px;font-size:13px}
+ .compare th,.compare td{font-size:12px}
+ .goal-name .icon{width:15px}
+ .summary{font-size:13px}
+ .pos{margin-left:22px}
+}
+@media(max-width:380px){
+ th,td,.goal-name,.compare th,.compare td{font-size:11.5px}
+ th,td{padding-inline:3px}
+ :is(td,th):first-child{padding-left:8px}
+ :is(td,th):last-child{padding-right:8px}
+ .pos{font-size:10.5px;margin-left:17px}
+ .segment{gap:2px}
+ .navline nav{gap:0}
+ .navline nav button{font-size:12px;padding-inline:5px}
+ #lambdas button{min-width:36px;padding-inline:3px}
+ .head .text{padding-inline:3px}
+ .kl .up{font-size:13px}
+ .metrics dt{font-size:12px}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap line head">
+ <div class="brand"><span class="mark" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V5h9v5h-4v10h12V10h-5v5"/><circle cx="21" cy="5" r="2" fill="#85ffc9" stroke="none"/></svg></span><b>OccuTC</b><i></i><h1>maze_v2_261222</h1></div>
+ <div class="actions"><button class="text" id="rulesBtn" aria-haspopup="dialog"></button><button class="text" id="langBtn">EN</button></div>
+</div></header>
+<main class="wrap">
+ <div class="line navline">
+  <nav id="tabs"><button id="demoTab" aria-controls="demo"></button><button id="klTab" aria-controls="kl"></button></nav>
+  <div class="context" id="demoContext"></div>
+  <div class="control" id="lambdas" hidden><button data-lambda="1">λ = 1</button><button data-lambda="2">λ = 2</button></div>
+ </div>
+ <section class="pair" id="demo">
+  <div class="card mapcard" id="demoMap">
+   <div class="line panel-title"><h2 id="mapTitle"></h2><button id="manual"></button></div>
+   <div class="mapbox" id="demoBoard"></div>
+   <div class="legend"></div>
+   <div id="motion" class="under">
+    <div class="line"><div class="status" id="status" aria-live="polite"></div><div class="actions"><button class="primary" id="playBtn"></button><button id="clear"></button></div></div>
+    <div class="details" id="tracks" hidden><input id="scrub" type="range" min="0" max="50" value="0"><span id="steps"></span></div>
+    <div class="actions" id="arrows" hidden><button data-a="3">←</button><button data-a="0">↑</button><button data-a="2">↓</button><button data-a="1">→</button></div>
+   </div>
+  </div>
+  <div class="card routecard">
+   <div class="panel-title line"><h2 id="routesTitle"></h2><div class="control"><button id="demoPaths"></button><button id="shortPaths"></button></div></div>
+   <div class="note sub" id="routeHint"></div>
+   <table id="routes"></table>
+   <p class="note" id="routeNote"></p>
+   <div class="summary" id="demoSummary"></div>
+  </div>
+ </section>
+ <section id="kl" hidden>
+   <div class="pair" id="panels"></div>
+   <section class="card compare"><h2 id="compareTitle"></h2><table id="compareTable"></table><p class="note" id="compareNote"></p></section>
+ </section>
+ <footer><span id="hint"></span><span>H = 50　·　γ = 0.99　·　Tabular</span></footer>
+</main>
+<dialog id="rules" aria-labelledby="rulesTitle"><div class="line"><h2 id="rulesTitle"></h2><button id="close" class="text dialog-close">×</button></div><div id="rulesText"></div></dialog>
+<script id="mazeData" type="application/json">{"cells":[101,102,103,104,105,106,107,108,109,110,201,203,205,301,302,303,304,305,311,401,403,405,407,408,409,410,411,412,413,501,502,503,504,505,506,509,512,513,514,601,605,606,607,609,614,701,706,707,708,710,711,712,713,714,801,807,808,809,810,901,908,909,1001,1009,1010,1011,1110,1111,1112,1211,1212,1213,1313],"goals":[{"id":413,"reward":60,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,413],"demos":[[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,413],[101,102,103,203,303,403,503,504,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,413],[101,201,301,302,303,304,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,413],[101,201,301,401,501,502,503,504,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,413]],"count":160},{"id":311,"reward":80,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311],"demos":[[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311],[101,102,103,203,303,403,503,504,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311],[101,201,301,302,303,304,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311],[101,201,301,401,501,502,503,504,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311]],"count":40},{"id":1211,"reward":60,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211],"demos":[[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211],[101,102,103,203,303,403,503,504,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211],[101,201,301,302,303,304,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211],[101,201,301,401,501,502,503,504,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211]],"count":160},{"id":1313,"reward":80,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313],"demos":[[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313],[101,102,103,203,303,403,503,504,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313],[101,201,301,302,303,304,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313],[101,201,301,401,501,502,503,504,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313]],"count":40},{"id":407,"reward":100,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,410,409,408,407],"demos":[],"count":0},{"id":609,"reward":80,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,410,409,509,609],"demos":[],"count":0},{"id":110,"reward":50,"shortest":[101,102,103,104,105,106,107,108,109,110],"demos":[],"count":0},{"id":1001,"reward":50,"shortest":[101,201,301,401,501,601,701,801,901,1001],"demos":[],"count":0}],"policies":{"Joint1":[4.6740602867296636e-08,0.5046745891720442,5.096733695854377e-06,0.49532026735365703],"Action1":[1.0329319367813367e-09,0.056294474136338986,8.373851305919045e-08,0.9437054410922158],"Joint2":[0.0007741134411890735,0.5345183286703221,0.02201565242975047,0.44269190545873827],"Action2":[5.5090470953077144e-05,0.203349692491741,0.00047430032581711063,0.7961209167114889]},"horizon":50,"gamma":0.99,"transitions":9760,"episodes":400}</script>
+<script>
+"use strict";
+const data=JSON.parse(document.getElementById("mazeData").textContent);
+const {goals,cells,policies,horizon,gamma,episodes}=data;
+const $=id=>document.getElementById(id);
+const all=s=>Array.from(document.querySelectorAll(s));
+let en=false, comparing=false, lambda=1, showShortest=false, inspected=809;
+const t=(ko,english)=>en?english:ko;
+const fmt=x=>x.toFixed(2);
+const percent=p=>p===0?"0%":Math.abs(p-1)<1e-12?"100%":p<.0001?"<0.01%":p>.99995?">99.99%":(p*100).toFixed(2)+"%";
+const arrows=["↑","→","↓","←"], offsets=[1,100,-1,-100];
+const marks={101:"S",809:"A",412:"B",411:"C",1111:"R"};
+const coords=id=>"("+Math.floor(id/100)+", "+id%100+")";
+const at=(goal,steps)=>goal.reward*gamma**(steps-1);
+const routeFor=i=>showShortest||!goals[i].count?goals[i].shortest:goals[i].demos[0];
+const title=i=>t(["위쪽","C 옆","오른쪽","북동쪽","남쪽","동쪽","왼쪽","아래쪽"][i],
+                  ["Upper","By C","Right","Northeast","South","East","Left","Bottom"][i]);
+const symbols={map:'<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
+compare:'<path d="M5 19v-9m7 9V4m7 15v-6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.4"/>',
+play:'<path d="M6 4l13 8-13 8z" fill="currentColor" stroke="none"/>',pause:'<path d="M9 5v14m6-14v14" stroke-width="4"/>',
+move:'<path d="M12 21V3m-4 4 4-4 4 4M3 12h18m-4-4 4 4-4 4M7 8l-4 4 4 4m1 5 4 4 4-4"/>'};
+const icon=k=>'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+symbols[k]+'</svg>';
+const shape=r=>r===50?"M0-14 15 12H-15Z":"M0-17 5-5 18-5 8 3 11 16 0 9-11 16-8 3-18-5-5-5Z";
+const badge=r=>'<svg class="icon" aria-hidden="true" viewBox="-20 -20 40 40"><path d="'+shape(r)+'" fill="var(--r'+r+')"/></svg>';
+const nameOf=i=>'<span class="segment">'+badge(goals[i].reward)+title(i)+'</span><span class="pos">'+coords(goals[i].id)+'</span>';
+const demoWeights=goals.map(g=>g.count/episodes);
+function stats(weights){
+ const outgoing=new Map(), visits=new Map();
+ let value=0;
+ weights.forEach((p,i)=>{
+   if(!p)return;
+   const g=goals[i], w=p/g.demos.length;
+   for(const path of g.demos){
+     value+=w*at(g,path.length-1);
+     path.forEach((s,j)=>{
+       visits.set(s,(visits.get(s)||0)+w);
+       if(j===path.length-1)return;
+       if(!outgoing.has(s))outgoing.set(s,[0,0,0,0]);
+       outgoing.get(s)[offsets.indexOf(path[j+1]-s)]+=w;
+     });
+   }
+ });
+ return {weights,outgoing,visits,value};
+}
+const demo=stats(demoWeights);
+let selected=-1, mode="overview", trace=[], step=0, timer=null;
+const X=s=>49+(Math.floor(s/100)-1)*40, Y=s=>26+(14-s%100)*39.5;
+const point=s=>X(s)+","+Y(s);
+const isGoal=s=>goals.findIndex(g=>g.id===s);
+const label=s=>(marks[s]?marks[s]+"  ":"")+coords(s);
+function legend(){
+ const items=[50,60,80,100].map(r=>'<span>'+badge(r)+'+'+r+'</span>').join("");
+ return items+'<i></i><span><b class="width"></b>'+t("통과 확률","Route probability")+'</span>';
+}
+function cellReadout(host,model,kind){
+ const s=inspected, v=model.visits.get(s)||0, counts=model.outgoing.get(s), g=isGoal(s);
+ let info="";
+ if(g>=0){
+    const goal=goals[g], actual=kind==="demo"&&mode==="manual"&&trace[step]===s;
+    const useDemo=goal.count&&!(kind==="demo"&&showShortest);
+    const n=actual?step:(useDemo?goal.demos[0]:goal.shortest).length-1;
+    const labelTime=actual?t("실제 걸음","Steps"):useDemo?t("시연 걸음","Demo steps"):t("최단 거리","Min. steps");
+    info='<dt>'+title(g)+'</dt><dd>+'+goal.reward+'</dd><dt>'+labelTime+'</dt><dd>'+n+'</dd><dt>Return</dt><dd>'+fmt(at(goal,n))+'</dd>';
+ }else if(counts){
+    info=counts.map((p,i)=>p?'<dt>'+arrows[i]+' '+t(["위","오른쪽","아래","왼쪽"][i],["Up","Right","Down","Left"][i])+'</dt><dd>'+percent(p/v)+'</dd>':"").join("");
+ }else info='<dt>'+t("시연 없음","No demos")+'</dt><dd>—</dd>';
+ const options=cells.map(i=>'<option value="'+i+'" '+(s===i?"selected":"")+'>'+label(i)+'</option>').join("");
+ const value=kind==="demo"?Math.round(v*episodes)+t("회",""):percent(v);
+ host.querySelector(".readout").innerHTML='<select class="choice" aria-label="'+t("좌표 선택","Select cell")+'">'+options+'</select><dl><dt>'+(kind==="demo"?t("시연 방문","Demos"):t("방문 확률","Visited"))+'</dt><dd>'+value+'</dd>'+info+'</dl>';
+ host.querySelector("select").onchange=e=>inspectCell(Number(e.target.value),kind);
+}
+function drawMap(host,model,kind){
+ const plain=kind==="demo", focused=plain&&mode!=="overview";
+ const pieces=[], edges=[], symbols=[], labels=[];
+ const text=(x,y,str,size,color,weight=500,align="middle")=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+align+'" dominant-baseline="central" fill="'+color+'" font-weight="'+weight+'">'+str+'</text>';
+ for(let i=1;i<=14;i++){
+    pieces.push(text(14,Y(100+i),i,14,"#62748a"));
+    if(i<14)pieces.push(text(X(i*100+1),570,i,14,"#62748a"));
+ }
+ const captions=[[141,Y(413),"end"],[103,Y(311),"end"],[509,Y(1210),"middle"],[550,Y(1314),"end"]];
+ for(const s of cells){
+    const x=X(s),y=Y(s), g=isGoal(s),r=g<0?0:goals[g].reward;
+    const fill=r?({50:"#ffe4e6",60:"#ffefc9",80:"#dbeaff",100:"#d2f4e4"})[r]:"#e9eff5";
+    const events=plain&&g>=0?t("경로 보기","Show route"):t("칸 정보","Inspect");
+    const attrs=' data-id="'+s+'" aria-label="'+events+' '+label(s)+(r?", +"+r:"")+'"';
+    pieces.push('<g class="tile" role="button"'+attrs+'><rect x="'+(x-19)+'" y="'+(y-18.7)+'" width="38" height="37.4" rx="5" fill="'+fill+'" stroke="'+(s===inspected?"#7993b9":"none")+'" stroke-width="2"/></g>');
+    if(g>=0){
+       symbols.push('<path transform="translate('+x+' '+y+')" d="'+shape(r)+'" fill="var(--r'+r+')" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>');
+       if(g<4){
+           const [cx,cy,anchor]=captions[g];
+           const str=plain?goals[g].count+t("회","×"):percent(model.weights[g]);
+           labels.push(text(cx,cy,str,16,"var(--line)",650,anchor));
+       }
+    }else if(marks[s]){
+       symbols.push('<circle cx="'+x+'" cy="'+y+'" r="14.5" fill="#192f4b" stroke="white" stroke-width="1.8"/>'+text(x,y,marks[s],16,"white",700));
+    }
+ }
+ function edge(s,n,p){
+    const x=X(s),y=Y(s),u=X(n),v=Y(n);
+    const opacity=focused?.13:p<.01?.55:1;
+    const width=1.2+15.8*p;
+    edges.push('<path d="M'+x+' '+y+'L'+u+' '+v+'" stroke="var(--line)" stroke-width="'+width+'" stroke-linecap="round" opacity="'+opacity+'"/>');
+    if(focused||p<.03||marks[s]||marks[n]||isGoal(n)>=0)return;
+    const angle=Math.atan2(v-y,u-x)*180/Math.PI;
+    edges.push('<g transform="translate('+((x+u)/2)+' '+((y+v)/2)+') rotate('+angle+')"><path d="M-5-6 6 0-5 6Z" fill="var(--line)"/><path d="M-2.5-3 3 0-2.5 3Z" fill="white"/></g>');
+ }
+ model.outgoing.forEach((out,s)=>out.forEach((p,i)=>{if(p>0)edge(s,s+offsets[i],p)}));
+ if(focused&&trace.length){
+    const poly=(pts,w,opacity)=>'<polyline points="'+pts.map(point).join(" ")+'" fill="none" stroke="var(--line)" stroke-linejoin="round" stroke-linecap="round" stroke-width="'+w+'" opacity="'+opacity+'"/>';
+    if(mode!=="manual")edges.push(poly(trace,8,.30));
+    edges.push(poly(trace.slice(0,step+1),9,1));
+ }
+ const inner=pieces.join("")+'<g class="sample">'+edges.join("")+symbols.join("")+(focused?"":labels.join(""))+'</g>';
+ if(!host.querySelector(".board")){
+    host.innerHTML='<svg class="board" viewBox="0 0 570 592" role="group"></svg><div class="readout"></div>';
+    host.querySelector("svg").addEventListener("click",e=>{
+       const tile=e.target.closest(".tile");
+       if(!tile)return;
+       const s=Number(tile.dataset.id),g=isGoal(s);
+       if(plain&&g>=0&&mode!=="manual")choose(g);
+       else inspectCell(s);
+    });
+ }
+ const svg=host.querySelector(".board");
+ svg.setAttribute("aria-label",(plain?t("시연","Demonstrations"):kind+" KL")+t(" 미로"," maze"));
+ svg.innerHTML=inner;
+ cellReadout(host,model,kind);
+}
+function inspectCell(s,focus){
+ inspected=s;
+ if(comparing)drawPolicies();else drawDemo();
+ if(focus)$(focus+"Board").querySelector("select").focus({preventScroll:true});
+}
+function drawDemo(){
+ drawMap($("demoBoard"),demo,"demo");
+ document.querySelector("#demoMap .legend").innerHTML=legend();
+ updatePlayer();
+}
+function drawTable(){
+ const header=[t("목표","Goal"),t("보상","Reward"),t("시연","Demos"),t("걸음","Steps"),"Return"];
+ let html='<thead><tr>'+header.map(v=>'<th scope="col">'+v+'</th>').join("")+'</tr></thead><tbody>';
+ goals.forEach((g,i)=>{
+    if(i===4)html+='<tr class="break"><td colspan="5">'+t("시연에 없는 목표 · 최단 경로 기준","Undemonstrated goals · shortest paths")+'</td></tr>';
+    const steps=routeFor(i).length-1;
+    const count=g.count?'<span class="count"><i style="--w:'+g.count/1.6+'%"></i>'+g.count+'</span>':"0";
+    html+='<tr data-goal="'+i+'" class="'+(selected===i?"active":"")+'"><td><button class="goal-name" aria-pressed="'+(selected===i)+'"><span>'+nameOf(i)+'</span></button></td><td>+'+g.reward+'</td><td>'+count+'</td><td>'+steps+'</td><td>'+fmt(at(g,steps))+'</td></tr>';
+ });
+ $("routes").innerHTML=html+"</tbody>";
+ $("routeNote").textContent=showShortest?t("최단 경로 중 하나를 표시합니다. 위쪽 +60의 시연은 두 걸음 더 긴 27걸음입니다.","One shortest path per goal. The upper +60 demonstration takes two extra steps (27 total)."):t("위쪽 +60은 시연으로 27걸음, 최단 25걸음입니다. Return은 마지막 보상을 첫 행동부터 할인한 값입니다.","The upper +60 takes 27 steps in the demonstrations and 25 on the shortest path. Return discounts the terminal reward from the first action.");
+ $("demoSummary").innerHTML='<span>'+t("시연 400개의 평균 Return","Mean return · 400 demos")+'</span><strong>'+fmt(demo.value)+'</strong>';
+}
+function pressed(id,on){$(id).setAttribute("aria-pressed",String(on))}
+function drawPolicies(){
+ const models=["Joint","Action"].map(name=>stats(policies[name+lambda]));
+ ["Joint","Action"].forEach((name,k)=>{
+    const model=models[k],up=model.visits.get(810),c=model.visits.get(411);
+    const items=[[t("A에서 위","Up at A"),percent(up)],[t("C 도달","Reach C"),percent(c)],[t("기대 Return","Mean return"),fmt(model.value)]];
+    $(name+"split").textContent="A　↑ "+percent(up)+"　→ "+percent(1-up);
+    $(name+"stats").innerHTML=items.map(([key,val])=>'<div><dt>'+key+'</dt><dd>'+val+'</dd></div>').join("");
+    $(name+"legend").innerHTML=legend();
+    drawMap($(name+"Board"),model,name);
+ });
+ const headings=[t("행동 · 도달","Action / goal"),t("시연","Demos"),"Joint KL","Action KL"];
+ const options=[["A ↑",809,0],["A →",809,1],["B ↓  (+80)",412,2],["R ↑  (+80)",1111,0]];
+ const table=options.map(([title,s,a])=>[title,...[demo,...models].map(m=>percent(m.outgoing.get(s)[a]/m.visits.get(s)))]);
+ goals.slice(0,4).forEach((g,i)=>table.push([nameOf(i), ...[demo,...models].map(m=>percent(m.weights[i]))]));
+ $("compareTable").innerHTML="<thead><tr>"+headings.map(n=>'<th scope="col">'+n+'</th>').join("")+"</tr></thead><tbody>"+table.map(row=>"<tr>"+row.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("")+"</tbody>";
+ $("compareTitle").textContent=t("갈림길의 행동과 별 도달률","Branch decisions and goal probabilities")+"  ·  λ = "+lambda;
+ $("compareNote").textContent=t("화살표는 해당 칸에 도착한 뒤의 행동 확률입니다. 별은 S에서 시작한 에피소드의 도달률입니다. 탐색을 섞지 않아 두 정책 모두 남쪽 +100 별에 도달하지 않습니다.","Arrows show action probabilities conditional on reaching that cell. Stars show the probability of reaching each goal from S. Neither policy reaches the southern +100 without exploration.");
+}
+function initPolicies(){
+ $("panels").innerHTML=["Joint","Action"].map(name=>'<div class="card mapcard kl" style="--line:var(--'+name.toLowerCase()+')"><div class="line panel-title"><h2>'+name+' KL</h2><div class="up" id="'+name+'split"></div></div><div class="mapbox" id="'+name+'Board"></div><div class="legend" id="'+name+'legend"></div><dl class="metrics under" id="'+name+'stats"></dl></div>').join("");
+}
+function stop(){
+ clearInterval(timer);timer=null;
+}
+function reset(){
+ stop();step=0;trace=[];selected=-1;mode="overview";inspected=809;
+}
+function choose(i,again=false){
+ const active=i===selected;
+ reset();
+ if(!active||again){
+    selected=i;inspected=goals[i].id;
+    mode="route";trace=routeFor(i);step=trace.length-1;
+ }
+ drawDemo();drawTable();
+ if(window.innerWidth<=875&&selected>=0)$("demoMap").scrollIntoView({block:"start"});
+}
+function updatePlayer(){
+ const manual=mode==="manual", path=mode==="route";
+ const svg=$("demoBoard").querySelector("svg");
+ svg.querySelector(".token")?.remove();
+ const s=trace[step], g=isGoal(s), done=g>=0||step===horizon;
+ if(s){
+    const x=X(s),y=Y(s);
+    svg.insertAdjacentHTML("beforeend",'<g class="sample token"><circle cx="'+x+'" cy="'+y+'" r="17" stroke="#10294e" stroke-width="3.7" fill="none"/><circle cx="'+x+'" cy="'+y+'" r="15" stroke="white" stroke-width="2" fill="none"/>'+(g>=0||marks[s]?"":'<circle cx="'+x+'" cy="'+y+'" r="10.5" fill="#122f56" stroke="white" stroke-width="2"/>')+'</g>');
+ }
+ const description=selected>=0?title(selected)+" +"+goals[selected].reward+" · "+(trace.length-1)+t("걸음"," steps")+" · "+fmt(at(goals[selected],trace.length-1)):"";
+ $("status").textContent=manual?step+" / 50　"+(g>=0?title(g)+" +"+goals[g].reward+" · Return "+fmt(at(goals[g],step)):done?t("시간 종료 · Return 0","Timeout · Return 0"):label(s)+" · "+t("방향키로 이동","Arrow keys to move")):path?description:t("경로를 선택하거나 시연을 재생하세요.","Select a route or replay a demo.");
+ $("manual").innerHTML=manual?t("시연으로 돌아가기","Back to demos"):icon("move")+t("직접 이동","Move");
+ $("arrows").hidden=!manual;$("tracks").hidden=!path;
+ $("playBtn").hidden=manual;
+ $("playBtn").innerHTML=timer?icon("pause")+t("일시정지","Pause"):icon("play")+(path?t("경로 재생","Play route"):t("시연 재생","Play demo"));
+ $("clear").textContent=manual?t("다시 시작","Restart"):t("전체 보기","Overview");
+ $("clear").disabled=!manual&&!path;
+ $("scrub").max=Math.max(0,trace.length-1);
+ $("scrub").value=step;
+ $("steps").textContent=step+" / "+(trace.length-1);
+ all("[data-a]").forEach(btn=>btn.disabled=manual&&done);
+}
+function manualStart(){
+ reset();mode="manual";trace=[101];inspected=101;drawDemo();drawTable();
+}
+function move(a){
+ if(mode!=="manual"||step>=horizon||isGoal(trace[step])>=0)return;
+ const cell=trace[step],dest=cell+offsets[a];
+ trace.push(cells.includes(dest)?dest:cell);step++;
+ inspected=trace[step];drawDemo();
+}
+function play(){
+ if(timer){stop();updatePlayer();return}
+ if(selected<0){
+    showShortest=false;
+    let random=Math.random()*episodes;
+    const i=goals.findIndex(g=>(random-=g.count)<0);
+    choose(i,true);syncButtons();
+    const prefix=Math.floor(Math.random()*4);
+    trace=goals[i].demos[prefix];
+ }
+ if(step===trace.length-1)step=0;
+ timer=setInterval(()=>{
+    step++;
+    if(step>=trace.length-1)stop();
+    drawDemo();
+ },220);
+ drawDemo();
+}
+function syncButtons(){
+ pressed("demoTab",!comparing);pressed("klTab",comparing);
+ pressed("demoPaths",!showShortest);pressed("shortPaths",showShortest);
+ all("[data-lambda]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.lambda===lambda)));
+}
+function show(){
+ const hash=location.hash.slice(1);
+ comparing=hash==="kl-1"||hash==="kl-2";
+ if(comparing)lambda=Number(hash.slice(-1));
+ $("demo").hidden=comparing;$("demoContext").hidden=comparing;
+ $("kl").hidden=!comparing;$("lambdas").hidden=!comparing;
+ syncButtons();
+ if(comparing)drawPolicies();else{drawDemo();drawTable()}
+}
+function translate(){
+ document.documentElement.lang=en?"en":"ko";
+ $("langBtn").textContent=en?"한국어":"EN";
+ $("langBtn").setAttribute("aria-label",en?"한국어":"English");
+ $("rulesBtn").innerHTML=icon("info")+t("환경 규칙","Rules");
+ $("tabs").setAttribute("aria-label",t("화면 선택","View"));
+ $("demoTab").innerHTML=icon("map")+t("환경과 시연","Maze & demos");
+ $("klTab").innerHTML=icon("compare")+t("KL 정책 비교","KL policies");
+ $("demoContext").innerHTML=t("시연 400개<i></i>전이 9,760개<i></i>73칸","400 demos<i></i>9,760 transitions<i></i>73 cells");
+ $("mapTitle").textContent=t("시연 경로","Demonstrations");
+ $("routesTitle").textContent=t("경로별 Return","Route returns");
+ $("demoPaths").textContent=t("시연 기준","Demos");
+ $("shortPaths").textContent=t("최단 경로","Shortest");
+ $("routeHint").textContent=t("A에서 위와 오른쪽으로 200개씩 배분했어요. 양쪽 모두 +60 시연이 80%, +80 시연이 20%예요.","200 demos per branch at A. Each branch splits 80% to +60 and 20% to +80.");
+ $("hint").textContent=t("칸을 누르면 방문 빈도와 그 칸에서의 행동 확률을 볼 수 있어요.","Select a cell to see visitation and action probabilities.");
+ $("scrub").setAttribute("aria-label",t("경로 시점","Route step"));
+ $("rulesTitle").textContent=t("환경과 계산 규칙","Rules and metrics");
+ $("close").setAttribute("aria-label",t("닫기","Close"));
+ $("rulesText").innerHTML=t(
+ '<p><strong>이동</strong>　S (1, 1)에서 시작해 상하좌우로 한 칸씩 움직입니다. 위로 가면 y가 증가합니다. 빈 공간은 벽입니다. 벽에 막혀도 한 걸음이 지나며 자동 이동은 없습니다.</p><p><strong>보상</strong>　별이나 세모를 밟으면 표시된 보상을 한 번 받고 종료합니다. 다른 칸의 보상은 0이며 50걸음까지 목표에 닿지 못하면 수익은 0입니다.</p><p><strong>Return</strong>　T번째 걸음에서 끝날 때 수익은 보상 × 0.99<sup>T−1</sup>입니다. 지도에서 선은 굵을수록 많이 지나는 구간입니다. 경로를 선택하면 한 가지 이동 예시가 표시됩니다.</p><p><strong>시연</strong>　S부터 A까지 네 경로를 고르게 사용합니다. A에서 위로 가면 B에서, 오른쪽으로 가면 R에서 다시 선택합니다. B에서 아래로 가면 C입니다. 재생 버튼은 전체 보기에서 시연 하나를 무작위로 고릅니다.</p><p><strong>두 KL 정책</strong>　시연에 나온 행동만 사용해 (1 − γ) × 기대 Return − λ × KL을 최대화한 표 정책입니다. Joint KL은 상태와 행동의 할인 점유율을, Action KL은 방문한 상태에서의 행동 분포를 시연과 비교합니다. 별도의 탐색이나 온라인 학습은 없습니다.</p>',
+ '<p><strong>Movement</strong>　Start at S (1, 1). One action moves one cell up, right, down or left. Up increases y. Empty space is a wall. Trying to enter a wall uses a step without moving. There is no automatic movement.</p><p><strong>Reward</strong>　Reaching a star or triangle pays its reward once and ends the episode. Other steps pay zero. The horizon is 50 steps.</p><p><strong>Return</strong>　A goal reached on step T pays reward × 0.99<sup>T−1</sup> in discounted return. Thicker lines indicate more frequently traversed segments. Selecting a goal shows one example path.</p><p><strong>Demos</strong>　Four equally represented paths lead to A. Going up leads to B and going right leads to R. Moving down from B reaches C. Play demo samples one demonstration from the overview.</p><p><strong>KL policies</strong>　These tabular policies maximize (1 − γ) × expected return − λ × KL on demonstrated actions. Joint KL compares discounted state–action occupancies. Action KL compares action distributions at visited states. Both use demonstrations as the reference. No extra exploration or online learning is applied.</p>');
+ show();
+}
+$("routes").onclick=e=>{
+ const row=e.target.closest("[data-goal]");
+ if(row)choose(+row.dataset.goal);
+};
+$("clear").onclick=()=>{if(mode==="manual")manualStart();else{reset();drawDemo();drawTable()}};
+$("manual").onclick=()=>{if(mode!=="manual")manualStart();else{reset();drawDemo();drawTable()}};
+$("playBtn").onclick=play;
+$("scrub").oninput=e=>{stop();step=+e.target.value;drawDemo()};
+all("[data-a]").forEach(b=>b.onclick=()=>move(+b.dataset.a));
+document.addEventListener("keydown",e=>{
+ if($("rules").open||comparing||e.target.matches("select,input")||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==="Escape"){reset();drawDemo();drawTable()}
+ const a=["ArrowUp","ArrowRight","ArrowDown","ArrowLeft"].indexOf(e.key);
+ if(mode==="manual"&&a>=0){e.preventDefault();move(a)}
+});
+function routeType(shorter){
+ if(shorter===showShortest)return;
+ showShortest=shorter;
+ if(selected>=0)choose(selected,true);
+ else{if(mode==="manual")reset();drawDemo();drawTable()}
+ syncButtons();
+}
+$("demoPaths").onclick=()=>routeType(false);
+$("shortPaths").onclick=()=>routeType(true);
+$("langBtn").onclick=()=>{en=!en;translate()};
+$("rulesBtn").onclick=()=>{stop();updatePlayer();$("rules").showModal()};
+$("close").onclick=()=>$("rules").close();
+$("demoTab").onclick=()=>{location.hash="demo"};
+$("klTab").onclick=()=>{location.hash="kl-"+lambda};
+all("[data-lambda]").forEach(b=>b.onclick=()=>{location.hash="kl-"+b.dataset.lambda});
+window.addEventListener("hashchange",()=>{
+ if(comparing!==(location.hash==="#kl-1"||location.hash==="#kl-2"))reset();
+ show();
+});
+initPolicies();
+translate();
+</script>
+</body>
+</html>
