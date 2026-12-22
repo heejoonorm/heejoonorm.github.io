@@ -372,7 +372,7 @@ dialog strong{color:#294b91}
 .iq-action[data-dir="3"]{grid-area:left}
 #iqFocus.terminal{display:flex;background:white;border-radius:8px;padding:6px 9px;gap:5px}
 #iqFocus.terminal svg{width:1.6em;height:1.6em}
-#iqMapNote{padding:10px 20px 9px;line-height:1.5;text-align:center}
+#iqMapNote{padding:10px 20px 9px;line-height:1.5;text-align:center;white-space:pre-line;word-break:keep-all}
 .iq-inspect{display:flex;flex-direction:column}
 .iq-inspect .panel-title{padding-bottom:11px;min-height:60px}
 #iqCount{color:#375582;font-size:13px;font-weight:600;background:#edf3fb;border-radius:7px;padding:4px 9px}
@@ -674,7 +674,7 @@ B = randn(<em>32, 2</em>) / sigma  <i># fixed</i>
   <div class="iq-time" id="iqTime">
    <div class="iq-total"><label for="iqStep" id="iqTimeLabel"></label><output for="iqStep" id="iqTotal"></output></div>
    <div class="iq-track">
-    <input type="range" id="iqStep" min="0" max="40000" step="1000" value="40000">
+    <input type="range" id="iqStep" min="0" max="40000" step="1000" value="40000" aria-keyshortcuts="ArrowLeft ArrowRight">
     <div><button data-at="0">0</button><button data-at="20000">20,000</button><button data-at="40000">40,000</button></div>
    </div>
    <div id="iqPhase"></div>
@@ -682,7 +682,7 @@ B = randn(<em>32, 2</em>) / sigma  <i># fixed</i>
   <div class="iq-time" id="bcTime" hidden>
    <div class="iq-total"><label for="bcStep" id="bcTimeLabel"></label><output for="bcStep" id="bcTotal"></output></div>
    <div class="iq-track">
-    <input type="range" id="bcStep" min="0" step="1">
+    <input type="range" id="bcStep" min="0" step="1" aria-keyshortcuts="ArrowLeft ArrowRight">
     <div><button data-bc-at="0">IQL</button><button data-bc-at="1000">1,000</button><button data-bc-at="10000">10,000</button><button data-bc-at="20000">20,000</button></div>
    </div>
    <span class="note" id="bcFrozen"></span>
@@ -1255,16 +1255,23 @@ function iqLayout(){
  focus.style.top=cy+"px";
 }
 
-function iqBoard(pi,q,directions){
+function iqBoard(pi,values,directions){
  const s=iq.cell,board=$("iqBoard"),svg=board.querySelector("svg"),focus=$("iqFocus");
  $("iqPanels").classList.toggle("q-arrows",iq.byQ);
  pressed("iqActorArrows",!iq.byQ);
  pressed("iqQArrows",iq.byQ);
- const arrow=a=>'<path d="M0 9V-9 M-6.5 -2.5L0 -9L6.5 -2.5" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="rotate('+(a*90)+')"/>';
+ function arrow(i){
+  const a=directions[i],value=(iq.byQ?values:pi)[i][a];
+  // Keep a fixed scale across checkpoints. Early Q estimates can be negative.
+  const size=iq.byQ ? Math.max(.4,Math.min(1,value/80)) : value;
+  const opacity=iq.byQ ? .25+.75*Math.max(0,Math.min(1,(value-60)/20)) : value;
+  return '<g opacity="'+opacity+'" transform="scale('+(24/18*size)+')">'+
+   '<path d="M0 9V-9 M-6.5 -2.5L0 -9L6.5 -2.5" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="rotate('+(a*90)+')"/></g>';
+ }
  const {pieces,symbols}=mazeBase("iql",s);
  const modes=iqData.cells.map((id,i)=>{
   const a=directions[i];
-  return '<g class="iq-arrow" data-source="'+id+'" data-mode="'+a+'" transform="translate('+point(id)+')">'+arrow(a)+'</g>';
+  return '<g class="iq-arrow" data-source="'+id+'" data-mode="'+a+'" transform="translate('+point(id)+')">'+arrow(i)+'</g>';
  }).join("");
  const basis=iq.byQ?t("최대 Q값","Highest Q"):t("Actor 최빈 행동","Most likely actor action");
  svg.setAttribute("aria-label",basis+t(" 기준 미로, 선택한 칸 "," maze, selected cell ")+label(s));
@@ -1277,20 +1284,21 @@ function iqBoard(pi,q,directions){
   const reward=goals[goal].reward;
   focus.innerHTML=badge(reward)+'<strong>+'+reward+'</strong>';
  }else{
-  const i=iqData.cells.indexOf(s),p=pi[i],best=directions[i];
-  focus.innerHTML='<div class="iq-center" data-mode="'+best+'"><svg viewBox="-15 -15 30 30">'+arrow(best)+'</svg></div>'+
+  const i=iqData.cells.indexOf(s),p=pi[i],q=values[i],best=directions[i];
+  focus.innerHTML='<div class="iq-center" data-mode="'+best+'"><svg viewBox="-15 -15 30 30">'+arrow(i)+'</svg></div>'+
    p.map((prob,a)=>'<div class="iq-action'+(a===best?' best':'')+'" data-dir="'+a+'"><strong><small>Q</small> '+fmt(q[a])+'</strong><span>'+iqProb(prob)+'</span></div>').join("");
  }
  const closeHint=t("같은 칸을 다시 누르면 미로 전체가 보여요.","Select the same cell again to see the full maze.");
  if(!iq.highlight){
   $("iqMapNote").textContent=iq.byQ?
-   t("보라색 화살표는 Q값이 가장 높은 방향이에요. 칸을 눌러 네 방향의 값을 확인하세요.","Purple arrows point to the action with the highest Q value. Select a cell to inspect all four directions."):
-   t("하늘색 칸은 시작점이고 회색 화살표는 Actor의 최빈 행동이에요. 칸을 눌러 네 방향의 값을 확인하세요.","The light blue cell marks the start. Gray arrows show the most likely actor action. Select a cell to inspect all four directions.");
+   t("보라색 화살표는 Q값이 가장 높은 방향을 가리켜요. 최대 Q값이 클수록 크고 진해져요.","Purple arrows point to the highest Q value and grow larger and darker as it rises."):
+   t("회색 화살표는 Actor의 최빈 행동을 가리켜요. 선택 확률이 높을수록 크고 진해져요.","Gray arrows show the most likely action and grow larger and darker with probability.");
  }else{
   const hint=iq.byQ?t("보라색은 Q값이 가장 높은 방향이에요. ","Purple marks the highest Q value. "):
    t("초록색은 Actor의 최빈 행동이에요. ","Green marks the most likely actor action. ");
   $("iqMapNote").textContent=(goal>=0?"":hint)+closeHint;
  }
+ $("iqMapNote").textContent+="\n"+t("← → 키로 학습 시점을 바꿀 수 있어요.","Use ← and → to step through updates.");
  iqLayout();
 }
 function iqReadout(critic,qstep,run,astep){
@@ -1298,7 +1306,7 @@ function iqReadout(critic,qstep,run,astep){
  const metric=run.metrics[astep],pi=run.pi[astep];
  const values=critic.q[qstep],q=values[i];
  const directions=(iq.byQ?values:pi).map(row=>row.indexOf(Math.max(...row)));
- iqBoard(pi,q,directions);
+ iqBoard(pi,values,directions);
  $("iqLocation").textContent=label(s);
  $("iqMetrics").innerHTML=[["Return",fmt(metric.J)],[t("동쪽 +80","East +80"),percent(metric.goal_13_13)],[t("C 방문","Reach C"),percent(metric.C_visit)]].map(
   ([name,value])=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>').join("");
@@ -1494,7 +1502,18 @@ $("playBtn").onclick=play;
 $("scrub").oninput=e=>{stop();step=+e.target.value;drawDemo()};
 all("[data-a]").forEach(b=>b.onclick=()=>move(+b.dataset.a));
 document.addEventListener("keydown",e=>{
- if($("rules").open||view!=="demo"||e.target.matches("select,input")||e.altKey||e.ctrlKey||e.metaKey)return;
+ if($("rules").open||e.target.matches("select,input,textarea")||e.target.isContentEditable||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(view==="iql"||view==="bc"){
+  if(e.shiftKey||e.defaultPrevented||!["ArrowLeft","ArrowRight"].includes(e.key))return;
+  e.preventDefault();
+  const slider=$(view==="bc"?"bcStep":"iqStep");
+  const previous=slider.value;
+  if(e.key==="ArrowRight")slider.stepUp();
+  else slider.stepDown();
+  if(slider.value!==previous)updateIQL();
+  return;
+ }
+ if(view!=="demo")return;
  if(e.key==="Escape"){reset();drawDemo();drawTable()}
  const a=["ArrowUp","ArrowRight","ArrowDown","ArrowLeft"].indexOf(e.key);
  if(mode==="manual"&&a>=0){e.preventDefault();move(a)}
