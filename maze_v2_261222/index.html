@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta name="description" content="Explore the 400 demonstrations and compare Joint KL and Action KL policies in maze_v2_261222.">
+<meta name="description" content="Explore 400 demonstrations, compare KL policies and inspect tabular and neural Pearson DICE ratios by alpha in maze_v2_261222.">
 <title>maze_v2_261222 · OccuTC</title>
 <style>
 :root{--ink:#162941;--sub:#52647a;--faint:#e0e6ed;--bg:#f5f7fa;--blue:#315bd5;--joint:#7041be;--action:#007a76;--r50:#cf3848;--r60:#bf7300;--r80:#196cce;--r100:#008455}
@@ -32,9 +32,12 @@ nav button[aria-pressed=true]{color:#173d94;background:white;box-shadow:0 1px 4p
 .control{gap:3px;background:#edf1f6;padding:3px;border-radius:9px}
 .control button{min-height:31px;padding:5px 11px;border:none;background:transparent;color:var(--sub);font-size:13px}
 .control [aria-pressed=true]{color:var(--ink);background:white;box-shadow:0 1px 4px #15264021}
-#lambdas{background:#e6ebf2}
+#lambdas,#alphas{background:#e6ebf2}
 #lambdas button{min-width:76px;font-size:15px}
-#lambdas [aria-pressed=true],.primary{background:#213d77;color:white;border-color:#213d77}
+#alphas{padding:4px;gap:2px}
+#alphas b{padding:0 8px;color:var(--sub)}
+#alphas button{min-width:39px;font-size:14px;padding:5px 9px}
+#lambdas [aria-pressed=true],#alphas [aria-pressed=true],.primary{background:#213d77;color:white;border-color:#213d77}
 .primary:hover{background:#122e65}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
 .card{background:white;border-radius:17px;border:1px solid #dce3ec;box-shadow:0 3px 8px #22395e04;min-width:0}
@@ -91,6 +94,27 @@ input[type=range]{accent-color:var(--blue);min-width:30px;width:100%}
 .kl .panel-title{padding-bottom:6px}
 .kl h2,.kl .up{color:var(--line)}
 .kl .up{font-size:16px;font-weight:650}
+.dice-key{display:flex;gap:7px 18px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px 16px;margin-bottom:15px;font-size:13px;color:var(--sub)}
+.dice-key strong{color:var(--ink);font-size:14px}
+.dice-key span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.dice-key svg{width:24px;height:16px}
+#dice .panel-title{padding-bottom:5px}
+#dice .up{font-size:14px;font-weight:600;color:#225277}
+#dice .board .tile.current rect{fill:#dceaff;stroke:var(--blue);stroke-width:2.5}
+#dice .weight{cursor:pointer;pointer-events:all}
+#dice .weight:hover polygon{stroke:var(--ink);stroke-width:1.4}
+#dice .choice{font-weight:650}
+#dice .readout{width:36%}
+#dice .readout dt{display:flex;gap:5px}
+.dice-row{cursor:pointer}
+.dice-row:hover{background:#f6f9fb}
+.dice-row.active{background:#ecf2ff}
+.dice-row button{font-size:inherit;min-height:24px;padding:0;background:none;border:0}
+.dice-row td:nth-child(3),.dice-row td:nth-child(4){font-weight:650}
+.dice-row td:last-child{font-weight:400;color:var(--sub)}
+#dice .compare h2{padding:0}
+#dice .compare .line{padding:16px 20px 12px;flex-wrap:wrap;gap:5px 10px}
+#diceError{font-size:13px;font-weight:600;color:#285473}
 .metrics{display:flex;justify-content:space-around;align-items:center;gap:5px}
 .metrics div{text-align:center}
 .metrics dd{font-size:20px;font-weight:650}
@@ -125,6 +149,9 @@ dialog strong{color:#294b91}
  .context{font-size:13px;gap:8px}
  .count i{display:block}
  .navline{margin:12px 0}.head{height:59px}
+ .navline nav{width:100%}.navline nav button{flex:1}
+ #alphas{width:100%}#alphas button{flex:1;min-width:0}
+ .dice-key{column-gap:13px;padding:10px 8px}
  .panel-title{padding-top:14px}
  .legend{gap:10px;padding-bottom:10px}
 }
@@ -153,6 +180,15 @@ dialog strong{color:#294b91}
  #motion .actions{width:100%}#motion .actions button{flex:1}
  .mapcard .under{padding:10px 13px}
  .compare .note{padding-inline:12px}
+ #dice .compare .line{padding:14px 12px 9px}
+ #dice .up{font-size:13px}
+ #dice .readout{width:37%;right:3%}
+ #alphas button{font-size:13px;padding-inline:3px}
+ #alphas b{padding-inline:4px}
+ .dice-key{font-size:12px;gap:5px 11px}
+ .dice-key svg{width:20px}
+ #dice .compare :is(th,td){padding-inline:5px}
+ .dice-row button{gap:2px}
 }
 @media(max-width:440px){
  .head .icon,.navline nav svg{display:none}
@@ -191,9 +227,10 @@ dialog strong{color:#294b91}
 </div></header>
 <main class="wrap">
  <div class="line navline">
-  <nav id="tabs"><button id="demoTab" aria-controls="demo"></button><button id="klTab" aria-controls="kl"></button></nav>
+  <nav id="tabs"><button id="demoTab" aria-controls="demo"></button><button id="klTab" aria-controls="kl"></button><button id="diceTab" aria-controls="dice"></button></nav>
   <div class="context" id="demoContext"></div>
   <div class="control" id="lambdas" hidden><button data-lambda="1">λ = 1</button><button data-lambda="2">λ = 2</button></div>
+  <div class="control" id="alphas" role="group" aria-label="Pearson α" hidden></div>
  </div>
  <section class="pair" id="demo">
   <div class="card mapcard" id="demoMap">
@@ -218,17 +255,27 @@ dialog strong{color:#294b91}
    <div class="pair" id="panels"></div>
    <section class="card compare"><h2 id="compareTitle"></h2><table id="compareTable"></table><p class="note" id="compareNote"></p></section>
  </section>
- <footer><span id="hint"></span><span>H = 50　·　γ = 0.99　·　Tabular</span></footer>
+ <section id="dice" hidden>
+  <div class="card dice-key" id="diceLegend"></div>
+  <div class="pair" id="dicePanels"></div>
+  <section class="card compare">
+    <div class="line"><h2 id="diceTitle"></h2><span id="diceError"></span></div>
+    <table id="diceTable"></table>
+    <p class="note" id="diceNote"></p>
+  </section>
+ </section>
+ <footer><span id="hint"></span><span id="footModel"></span></footer>
 </main>
 <dialog id="rules" aria-labelledby="rulesTitle"><div class="line"><h2 id="rulesTitle"></h2><button id="close" class="text dialog-close">×</button></div><div id="rulesText"></div></dialog>
-<script id="mazeData" type="application/json">{"cells":[101,102,103,104,105,106,107,108,109,110,201,203,205,301,302,303,304,305,311,401,403,405,407,408,409,410,411,412,413,501,502,503,504,505,506,509,512,513,514,601,605,606,607,609,614,701,706,707,708,710,711,712,713,714,801,807,808,809,810,901,908,909,1001,1009,1010,1011,1110,1111,1112,1211,1212,1213,1313],"goals":[{"id":413,"reward":60,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,413],"demos":[[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,413],[101,102,103,203,303,403,503,504,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,413],[101,201,301,302,303,304,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,413],[101,201,301,401,501,502,503,504,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,413]],"count":160},{"id":311,"reward":80,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311],"demos":[[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311],[101,102,103,203,303,403,503,504,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311],[101,201,301,302,303,304,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311],[101,201,301,401,501,502,503,504,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311]],"count":40},{"id":1211,"reward":60,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211],"demos":[[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211],[101,102,103,203,303,403,503,504,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211],[101,201,301,302,303,304,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211],[101,201,301,401,501,502,503,504,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211]],"count":160},{"id":1313,"reward":80,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313],"demos":[[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313],[101,102,103,203,303,403,503,504,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313],[101,201,301,302,303,304,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313],[101,201,301,401,501,502,503,504,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313]],"count":40},{"id":407,"reward":100,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,410,409,408,407],"demos":[],"count":0},{"id":609,"reward":80,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,410,409,509,609],"demos":[],"count":0},{"id":110,"reward":50,"shortest":[101,102,103,104,105,106,107,108,109,110],"demos":[],"count":0},{"id":1001,"reward":50,"shortest":[101,201,301,401,501,601,701,801,901,1001],"demos":[],"count":0}],"policies":{"Joint1":[4.6740602867296636e-08,0.5046745891720442,5.096733695854377e-06,0.49532026735365703],"Action1":[1.0329319367813367e-09,0.056294474136338986,8.373851305919045e-08,0.9437054410922158],"Joint2":[0.0007741134411890735,0.5345183286703221,0.02201565242975047,0.44269190545873827],"Action2":[5.5090470953077144e-05,0.203349692491741,0.00047430032581711063,0.7961209167114889]},"horizon":50,"gamma":0.99,"transitions":9760,"episodes":400}</script>
+<script id="mazeData" type="application/json">{"cells":[101,102,103,104,105,106,107,108,109,110,201,203,205,301,302,303,304,305,311,401,403,405,407,408,409,410,411,412,413,501,502,503,504,505,506,509,512,513,514,601,605,606,607,609,614,701,706,707,708,710,711,712,713,714,801,807,808,809,810,901,908,909,1001,1009,1010,1011,1110,1111,1112,1211,1212,1213,1313],"goals":[{"id":413,"reward":60,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,413],"demos":[[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,413],[101,102,103,203,303,403,503,504,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,413],[101,201,301,302,303,304,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,413],[101,201,301,401,501,502,503,504,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,413]],"count":160},{"id":311,"reward":80,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311],"demos":[[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311],[101,102,103,203,303,403,503,504,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311],[101,201,301,302,303,304,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311],[101,201,301,401,501,502,503,504,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,311]],"count":40},{"id":1211,"reward":60,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211],"demos":[[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211],[101,102,103,203,303,403,503,504,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211],[101,201,301,302,303,304,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211],[101,201,301,401,501,502,503,504,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1211]],"count":160},{"id":1313,"reward":80,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313],"demos":[[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313],[101,102,103,203,303,403,503,504,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313],[101,201,301,302,303,304,305,405,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313],[101,201,301,401,501,502,503,504,505,506,606,607,707,708,808,809,909,1009,1010,1011,1111,1112,1212,1213,1313]],"count":40},{"id":407,"reward":100,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,410,409,408,407],"demos":[],"count":0},{"id":609,"reward":80,"shortest":[101,102,103,104,105,205,305,405,505,506,606,607,707,708,808,809,810,710,711,712,713,714,614,514,513,512,412,411,410,409,509,609],"demos":[],"count":0},{"id":110,"reward":50,"shortest":[101,102,103,104,105,106,107,108,109,110],"demos":[],"count":0},{"id":1001,"reward":50,"shortest":[101,201,301,401,501,601,701,801,901,1001],"demos":[],"count":0}],"policies":{"Joint1":[4.6740602867296636e-08,0.5046745891720442,5.096733695854377e-06,0.49532026735365703],"Action1":[1.0329319367813367e-09,0.056294474136338986,8.373851305919045e-08,0.9437054410922158],"Joint2":[0.0007741134411890735,0.5345183286703221,0.02201565242975047,0.44269190545873827],"Action2":[5.5090470953077144e-05,0.203349692491741,0.00047430032581711063,0.7961209167114889]},"dice":{"edges":[[101,0,200],[101,1,200],[102,0,200],[103,0,100],[103,1,100],[104,0,100],[105,1,100],[201,1,200],[203,1,100],[205,1,100],[301,0,100],[301,1,100],[302,0,100],[303,0,100],[303,1,100],[304,0,100],[305,1,200],[401,1,100],[403,1,100],[405,1,200],[411,3,40],[412,0,160],[412,2,40],[501,0,100],[502,0,100],[503,0,200],[504,0,200],[505,0,400],[506,1,400],[512,3,200],[513,2,200],[514,2,200],[606,0,400],[607,1,400],[614,3,200],[707,0,400],[708,1,400],[710,0,200],[711,0,200],[712,0,200],[713,0,200],[714,3,200],[808,0,400],[809,0,200],[809,1,200],[810,3,200],[909,1,200],[1009,0,200],[1010,0,200],[1011,1,200],[1111,0,40],[1111,1,160],[1112,1,40],[1212,0,40],[1213,1,40]],"runs":[{"alpha":0.05,"up":[0.0,0.0],"mae":0.002994561685823285,"tab":[1.13847463,1.13847463,1.12708989,1.11581899,1.11581899,1.1046608,1.09361419,1.12708989,1.1046608,1.08267805,1.11581899,1.11581899,1.1046608,1.09361419,1.09361419,1.08267805,1.07185127,1.1046608,1.08267805,1.06113275,0.0,0.0,0.0,1.09361419,1.08267805,1.07185127,1.06113275,1.05052143,1.04001621,0.0,0.0,0.0,1.02961605,1.01931989,0.0,1.00912669,0.99903542,0.0,0.0,0.0,0.0,0.0,0.98904507,0.0,1.95830924,0.0,1.93872615,1.91933889,1.9001455,1.88114404,9.31166301,0.0,9.21854638,9.12636091,9.0350973],"nn":[1.13886634,1.13919205,1.12669882,1.11524362,1.11653987,1.10438514,1.09417828,1.1264258,1.10429547,1.08366662,1.11653842,1.11506801,1.1042341,1.09315175,1.09398468,1.08346658,1.07151785,1.104452,1.08288063,1.06118799,0.0,0.0,0.0,1.09486942,1.08329068,1.07154293,1.06089721,1.05007971,1.04101992,0.0,0.0,0.0,1.02999756,1.01920852,0.0,1.00915603,0.99948237,0.0,0.0,0.0,0.0,0.0,0.98879916,0.0,1.95972955,0.0,1.93956487,1.91830963,1.89979996,1.88157045,9.30447721,0.0,9.20282619,9.12740598,9.03572748],"sd":[0.00086461,0.00117709,0.00222513,0.00236083,0.00241204,0.00187089,0.00280642,0.00174261,0.00272341,0.00186578,0.00253581,0.0030948,0.0019304,0.00248782,0.00215759,0.00201473,0.00177116,0.00146859,0.00236783,0.00132948,0.0,0.0,0.0,0.00297687,0.00188559,0.00205586,0.00168007,0.00062982,0.00136975,0.0,0.0,0.0,0.00138747,0.00115504,0.0,0.00066573,0.00139818,0.0,0.0,0.0,0.0,0.0,0.00104679,0.0,0.00235491,0.0,0.00272185,0.00334873,0.0021186,0.00465516,0.03325338,0.0,0.04802636,0.03085517,0.02445256]},{"alpha":0.1,"up":[0.0,0.0],"mae":0.003025674740608627,"tab":[1.13847463,1.13847463,1.12708989,1.11581899,1.11581899,1.1046608,1.09361419,1.12708989,1.1046608,1.08267805,1.11581899,1.11581899,1.1046608,1.09361419,1.09361419,1.08267805,1.07185127,1.1046608,1.08267805,1.06113275,0.0,0.0,0.0,1.09361419,1.08267805,1.07185127,1.06113275,1.05052143,1.04001621,0.0,0.0,0.0,1.02961605,1.01931989,0.0,1.00912669,0.99903542,0.0,0.0,0.0,0.0,0.0,0.98904507,0.0,1.95830924,0.0,1.93872615,1.91933889,1.9001455,1.88114404,9.31166301,0.0,9.21854638,9.12636091,9.0350973],"nn":[1.13888146,1.13919233,1.12670248,1.11525556,1.11654245,1.10437427,1.09419018,1.1264178,1.10431795,1.08369217,1.11655631,1.11509853,1.10427115,1.09315991,1.09394843,1.08346784,1.0715016,1.10446817,1.08290992,1.06120161,0.0,0.0,0.0,1.09487978,1.08327586,1.07155152,1.06090531,1.05009841,1.04102238,0.0,0.0,0.0,1.03000927,1.01921303,0.0,1.00916475,0.99949699,0.0,0.0,0.0,0.0,0.0,0.98880968,0.0,1.95977148,0.0,1.93956229,1.91830263,1.89980461,1.88157969,9.30407964,0.0,9.2023669,9.12714471,9.03536827],"sd":[0.00084368,0.0011765,0.00221831,0.00231898,0.00241872,0.0018445,0.00281468,0.00173924,0.00271008,0.00185059,0.00254057,0.00310623,0.00192066,0.00246135,0.00215962,0.00199277,0.00177971,0.00143594,0.00234816,0.00131593,0.0,0.0,0.0,0.00299578,0.00191201,0.00205403,0.00166469,0.00063006,0.0013829,0.0,0.0,0.0,0.00138764,0.00116341,0.0,0.00066817,0.00140564,0.0,0.0,0.0,0.0,0.0,0.00104708,0.0,0.00235405,0.0,0.00274523,0.00336824,0.00210165,0.00464369,0.03412294,0.0,0.04829491,0.03116007,0.02467489]},{"alpha":0.2,"up":[0.0,0.0],"mae":0.003056097121361721,"tab":[1.13847463,1.13847463,1.12708989,1.11581899,1.11581899,1.1046608,1.09361419,1.12708989,1.1046608,1.08267805,1.11581899,1.11581899,1.1046608,1.09361419,1.09361419,1.08267805,1.07185127,1.1046608,1.08267805,1.06113275,0.0,0.0,0.0,1.09361419,1.08267805,1.07185127,1.06113275,1.05052143,1.04001621,0.0,0.0,0.0,1.02961605,1.01931989,0.0,1.00912669,0.99903542,0.0,0.0,0.0,0.0,0.0,0.98904507,0.0,1.95830924,0.0,1.93872615,1.91933889,1.9001455,1.88114404,9.31166301,0.0,9.21854638,9.12636091,9.0350973],"nn":[1.13889205,1.13917896,1.12668481,1.11524762,1.11652858,1.10435722,1.09419021,1.12639242,1.10434187,1.08368846,1.11656566,1.11510536,1.10430557,1.09313129,1.09391129,1.08345553,1.07148401,1.10447272,1.08289836,1.06120746,0.0,0.0,0.0,1.0948719,1.08326518,1.07154413,1.06091008,1.05010883,1.04102388,0.0,0.0,0.0,1.0300043,1.01920883,0.0,1.00916698,0.99949854,0.0,0.0,0.0,0.0,0.0,0.98881318,0.0,1.95981131,0.0,1.9395446,1.91827812,1.89980775,1.88157771,9.30401497,0.0,9.2023595,9.12732879,9.03564246],"sd":[0.00080579,0.00117024,0.00220546,0.0022718,0.00239417,0.00180849,0.00282723,0.00171897,0.00268558,0.00183778,0.00253571,0.00310072,0.00190444,0.00242827,0.00214851,0.00196431,0.00178081,0.00140451,0.00233011,0.00130187,0.0,0.0,0.0,0.00298737,0.00194043,0.00202224,0.0016565,0.00062362,0.0014034,0.0,0.0,0.0,0.00139504,0.00118296,0.0,0.00065903,0.00140036,0.0,0.0,0.0,0.0,0.0,0.00104375,0.0,0.00235612,0.0,0.00278934,0.00338226,0.00206586,0.0046536,0.03466317,0.0,0.0482749,0.03135407,0.02536067]},{"alpha":0.5,"up":[0.424076278649463,0.4237201944247734],"mae":0.0024104661801365376,"tab":[1.07275959,1.07275959,1.062032,1.05141168,1.05141168,1.04089756,1.03048858,1.062032,1.04089756,1.0201837,1.05141168,1.05141168,1.04089756,1.03048858,1.03048858,1.0201837,1.00998186,1.04089756,1.0201837,0.99988204,3.46814016,0.0,3.50317188,1.03048858,1.0201837,1.00998186,0.99988204,0.98988322,0.97998439,0.70771149,0.71486009,0.7220809,0.97018455,0.9604827,0.72937465,0.95087787,0.94136909,0.76696349,0.75929385,0.75170092,0.74418391,0.73674207,0.9319554,0.78253595,1.06273574,0.7747106,1.05210839,1.0415873,1.03117143,1.02085971,5.05325559,0.0,5.00272303,4.9526958,4.90316884],"nn":[1.0730402,1.07330612,1.06149819,1.05075673,1.05194655,1.04049855,1.03087424,1.06122825,1.04054869,1.02101848,1.05202795,1.05062327,1.04046723,1.02984749,1.03063975,1.02077905,1.00953507,1.04061384,1.02024142,0.9998539,3.47097074,0.0,3.5046496,1.0315519,1.02061921,1.00956122,0.99955899,0.9893995,0.98085385,0.70778353,0.71473107,0.72172672,0.97044915,0.96026817,0.72912256,0.95083398,0.9416994,0.76669903,0.75834321,0.75123137,0.74404035,0.73661974,0.93164728,0.78237789,1.06407065,0.77413636,1.05301317,1.04146462,1.03146489,1.02159057,5.05180749,0.0,4.99607867,4.95599815,4.9063579],"sd":[0.00070478,0.0011029,0.00205379,0.00203607,0.00223202,0.00168463,0.00259498,0.00148096,0.00242183,0.00169512,0.00232185,0.00295102,0.00180897,0.00216852,0.0019817,0.00183446,0.00170459,0.00122881,0.00219321,0.00123946,0.00854895,0.0,0.00846541,0.00270432,0.00175499,0.00182909,0.00153831,0.00053849,0.00127842,0.00139415,0.00077068,0.00133852,0.00130191,0.00107897,0.00097943,0.0006579,0.00123408,0.00086599,0.00157865,0.00095244,0.00115624,0.00103775,0.00100259,0.00164032,0.00126595,0.0010656,0.00152111,0.00165514,0.001155,0.00245138,0.01858517,0.0,0.0246941,0.01814901,0.01462867]},{"alpha":1.0,"up":[0.5961998301692332,0.5958548989341954],"mae":0.0021799935192262695,"tab":[1.04820217,1.04820217,1.03772015,1.02734294,1.02734294,1.01706951,1.00689882,1.03772015,1.01706951,0.99682983,1.02734294,1.02734294,1.01706951,1.00689882,1.00689882,0.99682983,0.98686153,1.01706951,0.99682983,0.97699292,4.76416896,0.0,4.81229188,1.00689882,0.99682983,0.98686153,0.97699292,0.96722299,0.95755076,0.97218018,0.98200018,0.99191937,0.94797525,0.9384955,1.00193876,0.92911054,0.91981944,1.05357439,1.04303865,1.03260826,1.02228218,1.01205935,0.91062124,1.07496622,0.72806385,1.06421656,0.72078321,0.71357538,0.70643962,0.69937523,3.46190736,0.0,3.42728829,3.39301541,3.35908525],"nn":[1.04838238,1.04866962,1.03709849,1.02663961,1.02778537,1.01662156,1.0071378,1.03685245,1.01672048,0.99753368,1.0279053,1.02650774,1.01655401,1.00611639,1.00698258,0.99728414,0.98638779,1.01672944,0.99676957,0.97691279,4.76967489,0.0,4.81606983,1.00783476,0.99717067,0.98637706,0.97655565,0.9666905,0.95836734,0.97243256,0.98198743,0.99158539,0.94818487,0.93820896,1.00176818,0.92902609,0.9200805,1.0534386,1.04190871,1.03212201,1.02222072,1.01204099,0.91026909,1.07494222,0.72909024,1.06358168,0.72148499,0.71356815,0.70674556,0.69999253,3.46222644,0.0,3.4233168,3.39642969,3.36254504],"sd":[0.00065305,0.00108542,0.00199694,0.00195758,0.0022064,0.00157759,0.00247756,0.00139797,0.0023576,0.00160898,0.00220267,0.00282469,0.00175843,0.00204983,0.00190335,0.00177173,0.00162464,0.00110602,0.00209508,0.00121302,0.01150025,0.0,0.01071676,0.0024845,0.00164014,0.00171594,0.00153511,0.00049598,0.00122622,0.00173041,0.00095021,0.00175977,0.00126082,0.00104702,0.00116076,0.00064307,0.00115015,0.00120488,0.0019811,0.00118673,0.00181017,0.00144323,0.00098561,0.00199859,0.00086461,0.00159734,0.00102485,0.00124984,0.0007467,0.00162522,0.01304232,0.0,0.01718905,0.0127192,0.01081852]},{"alpha":2.0,"up":[0.6822616059291183,0.6826285741295691],"mae":0.0031558925071680606,"tab":[1.03634031,1.03634031,1.0259769,1.01571714,1.01571714,1.00555996,0.99550436,1.0259769,1.00555996,0.98554932,1.01571714,1.01571714,1.00555996,0.99550436,0.99550436,0.98554932,0.97569383,1.00555996,0.98554932,0.96593689,5.39018382,0.0,5.44463012,0.99550436,0.98554932,0.97569383,0.96593689,0.95627752,0.94671475,1.09992528,1.11103563,1.12225822,0.9372476,0.92787512,1.13359416,0.91859637,0.90941041,1.19201474,1.18009459,1.16829365,1.15661071,1.1450446,0.9003163,1.21621747,0.56640881,1.20405529,0.56074472,0.55513728,0.5495859,0.54409004,2.69324572,0.0,2.66631326,2.63965013,2.61325363],"nn":[1.0358557,1.03620515,1.02475767,1.01447039,1.01556332,1.0045074,0.99508083,1.02449766,1.00467358,0.98556687,1.01569791,1.01431034,1.00444255,0.99404591,0.99501518,0.98531663,0.97470305,1.00464615,0.9848438,0.96531471,5.41445299,0.0,5.46724922,0.99579878,0.98527489,0.97466855,0.96483289,0.95519768,0.94700264,1.10079824,1.11165627,1.12243453,0.93690768,0.92704624,1.13397048,0.91799079,0.9091473,1.19251948,1.17946137,1.1683446,1.15709095,1.14558585,0.89947378,1.21683014,0.56573445,1.20389078,0.55982137,0.55366077,0.54839506,0.54315888,2.70810499,0.0,2.67687799,2.65650869,2.6300656],"sd":[0.000568,0.00108484,0.00198467,0.00194042,0.0022836,0.00143625,0.00240758,0.00137541,0.00236107,0.00145559,0.00214615,0.00265134,0.00169477,0.00195068,0.00185148,0.00172909,0.00154888,0.00101734,0.00197718,0.00119881,0.01374981,0.0,0.01137399,0.00224204,0.00155323,0.00161952,0.00158131,0.00048758,0.0011797,0.00192765,0.00099415,0.00200623,0.00123503,0.00100358,0.00125516,0.00066463,0.00107894,0.00144109,0.00215851,0.00135323,0.00214879,0.00161526,0.00098033,0.00215402,0.00076883,0.00192923,0.00085994,0.00112394,0.00064347,0.00124277,0.01027545,0.0,0.01408096,0.01021973,0.00906887]},{"alpha":5.0,"up":[0.7338986713850494,0.7511099005160032],"mae":0.05092451394619763,"tab":[1.02935119,1.02935119,1.01905767,1.0088671,1.0088671,0.99877843,0.98879064,1.01905767,0.99877843,0.97890274,1.0088671,1.0088671,0.99877843,0.98879064,0.98879064,0.97890274,0.96911371,0.99877843,0.97890274,0.95942257,5.75903775,0.0,5.81720985,0.98879064,0.97890274,0.96911371,0.95942257,0.94982835,0.94033006,1.17519391,1.18706455,1.1990551,0.93092676,0.92161749,1.21116677,0.91240132,0.90327731,1.27358512,1.26084926,1.24824077,1.23575836,1.22340078,0.89424453,1.29944405,0.47116012,1.28644961,0.46644852,0.46178404,0.4571662,0.45259453,2.24034295,0.0,2.21793952,2.19576012,2.17380252],"nn":[1.01587247,1.01638472,1.00517455,0.99521053,0.99617372,0.98519166,0.97586693,1.00475061,0.98544877,0.9664945,0.99627195,0.99486514,0.98525404,0.97494674,0.97588582,0.96616919,0.95609153,0.98541338,0.9659391,0.94681881,6.1611121,0.0,6.22225304,0.97674878,0.96635489,0.95601107,0.94616691,0.93689966,0.92886285,1.18800972,1.19994633,1.2112561,0.9189238,0.90927353,1.2237511,0.9004208,0.89175432,1.28704836,1.2731219,1.26093968,1.2486722,1.23628166,0.88238544,1.31320054,0.43514575,1.29903656,0.43059504,0.42582268,0.42179173,0.41775278,2.56403862,0.0,2.53342099,2.51530193,2.48986744],"sd":[0.00049833,0.0011078,0.00198508,0.00192784,0.00245262,0.00130198,0.00224845,0.00140909,0.00235227,0.00124846,0.00217379,0.00227583,0.00153335,0.00185688,0.00168995,0.00167554,0.00144705,0.00102279,0.00175585,0.00116661,0.01587812,0.0,0.01140817,0.00178629,0.00159419,0.00147699,0.00160066,0.00046975,0.00110737,0.0020763,0.00078468,0.00209373,0.00116946,0.00090984,0.00130556,0.00074851,0.00097359,0.00150455,0.00218869,0.00154417,0.00222489,0.00184586,0.00096768,0.00206093,0.00079185,0.00220672,0.00092368,0.00115342,0.00062716,0.00103628,0.00975864,0.0,0.014439,0.01109294,0.00883263]}]},"horizon":50,"gamma":0.99,"transitions":9760,"episodes":400}</script>
 <script>
 "use strict";
 const data=JSON.parse(document.getElementById("mazeData").textContent);
-const {goals,cells,policies,horizon,gamma,episodes}=data;
+const {goals,cells,policies,dice,horizon,gamma,episodes}=data;
 const $=id=>document.getElementById(id);
 const all=s=>Array.from(document.querySelectorAll(s));
-let en=false, comparing=false, lambda=1, showShortest=false, inspected=809;
+let en=false, view="demo", lambda=1, showShortest=false, inspected=809;
+let run=dice.runs.find(r=>r.alpha===1);
 const t=(ko,english)=>en?english:ko;
 const fmt=x=>x.toFixed(2);
 const percent=p=>p===0?"0%":Math.abs(p-1)<1e-12?"100%":p<.0001?"<0.01%":p>.99995?">99.99%":(p*100).toFixed(2)+"%";
@@ -240,6 +287,7 @@ const routeFor=i=>showShortest||!goals[i].count?goals[i].shortest:goals[i].demos
 const title=i=>t(["위쪽","C 옆","오른쪽","북동쪽","남쪽","동쪽","왼쪽","아래쪽"][i],
                   ["Upper","By C","Right","Northeast","South","East","Left","Bottom"][i]);
 const symbols={map:'<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
+weight:'<path d="M3 18h18M6 13V9m6 4V4m6 9v-2" stroke-width="3"/>',
 compare:'<path d="M5 19v-9m7 9V4m7 15v-6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.4"/>',
 play:'<path d="M6 4l13 8-13 8z" fill="currentColor" stroke="none"/>',pause:'<path d="M9 5v14m6-14v14" stroke-width="4"/>',
 move:'<path d="M12 21V3m-4 4 4-4 4 4M3 12h18m-4-4 4 4-4 4M7 8l-4 4 4 4m1 5 4 4 4-4"/>'};
@@ -274,27 +322,42 @@ const isGoal=s=>goals.findIndex(g=>g.id===s);
 const label=s=>(marks[s]?marks[s]+"  ":"")+coords(s);
 function legend(){
  const items=[50,60,80,100].map(r=>'<span>'+badge(r)+'+'+r+'</span>').join("");
- return items+'<i></i><span><b class="width"></b>'+t("통과 확률","Route probability")+'</span>';
+ return view==="dice"?items:items+'<i></i><span><b class="width"></b>'+t("통과 확률","Route probability")+'</span>';
 }
 function cellReadout(host,model,kind){
- const s=inspected, v=model.visits.get(s)||0, counts=model.outgoing.get(s), g=isGoal(s);
- let info="";
- if(g>=0){
+ const s=inspected, g=isGoal(s);
+ let info="",first="";
+ if(view==="dice"){
+    const ids=dice.edges.flatMap(([src],i)=>src===s?[i]:[]);
+    if(g>=0)info='<dt>'+t("목표 보상","Reward")+'</dt><dd>+'+goals[g].reward+'</dd>';
+    else if(!ids.length)info='<dt>'+t("시연 없음","No demos")+'</dt><dd>—</dd>';
+    else{
+       first='<dt>'+t("행동 · 시연","Move · demos")+'</dt><dd>w</dd>';
+       info=ids.map(i=>{
+         const [,a,n]=dice.edges[i];
+         return '<dt>'+arrows[a]+' '+n+t("회","")+'</dt><dd>'+weightText(model[i])+'</dd>';
+       }).join("");
+    }
+ }else{
+   const v=model.visits.get(s)||0, counts=model.outgoing.get(s);
+   const value=kind==="demo"?Math.round(v*episodes)+t("회",""):percent(v);
+   first='<dt>'+(kind==="demo"?t("시연 방문","Demos"):t("방문 확률","Visited"))+'</dt><dd>'+value+'</dd>';
+   if(g>=0){
     const goal=goals[g], actual=kind==="demo"&&mode==="manual"&&trace[step]===s;
     const useDemo=goal.count&&!(kind==="demo"&&showShortest);
     const n=actual?step:(useDemo?goal.demos[0]:goal.shortest).length-1;
     const labelTime=actual?t("실제 걸음","Steps"):useDemo?t("시연 걸음","Demo steps"):t("최단 거리","Min. steps");
     info='<dt>'+title(g)+'</dt><dd>+'+goal.reward+'</dd><dt>'+labelTime+'</dt><dd>'+n+'</dd><dt>Return</dt><dd>'+fmt(at(goal,n))+'</dd>';
- }else if(counts){
+   }else if(counts){
     info=counts.map((p,i)=>p?'<dt>'+arrows[i]+' '+t(["위","오른쪽","아래","왼쪽"][i],["Up","Right","Down","Left"][i])+'</dt><dd>'+percent(p/v)+'</dd>':"").join("");
- }else info='<dt>'+t("시연 없음","No demos")+'</dt><dd>—</dd>';
+   }else info='<dt>'+t("시연 없음","No demos")+'</dt><dd>—</dd>';
+ }
  const options=cells.map(i=>'<option value="'+i+'" '+(s===i?"selected":"")+'>'+label(i)+'</option>').join("");
- const value=kind==="demo"?Math.round(v*episodes)+t("회",""):percent(v);
- host.querySelector(".readout").innerHTML='<select class="choice" aria-label="'+t("좌표 선택","Select cell")+'">'+options+'</select><dl><dt>'+(kind==="demo"?t("시연 방문","Demos"):t("방문 확률","Visited"))+'</dt><dd>'+value+'</dd>'+info+'</dl>';
+ host.querySelector(".readout").innerHTML='<select class="choice" aria-label="'+t("좌표 선택","Select cell")+'">'+options+'</select><dl aria-live="polite">'+first+info+'</dl>';
  host.querySelector("select").onchange=e=>inspectCell(Number(e.target.value),kind);
 }
 function drawMap(host,model,kind){
- const plain=kind==="demo", focused=plain&&mode!=="overview";
+ const plain=kind==="demo", focused=plain&&mode!=="overview", weighted=view==="dice";
  const pieces=[], edges=[], symbols=[], labels=[];
  const text=(x,y,str,size,color,weight=500,align="middle")=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+align+'" dominant-baseline="central" fill="'+color+'" font-weight="'+weight+'">'+str+'</text>';
  for(let i=1;i<=14;i++){
@@ -307,16 +370,16 @@ function drawMap(host,model,kind){
     const fill=r?({50:"#ffe4e6",60:"#ffefc9",80:"#dbeaff",100:"#d2f4e4"})[r]:"#e9eff5";
     const events=plain&&g>=0?t("경로 보기","Show route"):t("칸 정보","Inspect");
     const attrs=' data-id="'+s+'" aria-label="'+events+' '+label(s)+(r?", +"+r:"")+'"';
-    pieces.push('<g class="tile" role="button"'+attrs+'><rect x="'+(x-19)+'" y="'+(y-18.7)+'" width="38" height="37.4" rx="5" fill="'+fill+'" stroke="'+(s===inspected?"#7993b9":"none")+'" stroke-width="2"/></g>');
+    pieces.push('<g class="tile'+(s===inspected?' current':'')+'" role="button"'+attrs+'><rect x="'+(x-19)+'" y="'+(y-18.7)+'" width="38" height="37.4" rx="5" fill="'+fill+'" stroke="'+(s===inspected?"#7993b9":"none")+'" stroke-width="2"/></g>');
     if(g>=0){
-       symbols.push('<path transform="translate('+x+' '+y+')" d="'+shape(r)+'" fill="var(--r'+r+')" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>');
-       if(g<4){
+       symbols.push('<path transform="translate('+x+' '+y+') scale('+(weighted?.78:1)+')" d="'+shape(r)+'" fill="var(--r'+r+')" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>');
+       if(!weighted&&g<4){
            const [cx,cy,anchor]=captions[g];
            const str=plain?goals[g].count+t("회","×"):percent(model.weights[g]);
            labels.push(text(cx,cy,str,16,"var(--line)",650,anchor));
        }
     }else if(marks[s]){
-       symbols.push('<circle cx="'+x+'" cy="'+y+'" r="14.5" fill="#192f4b" stroke="white" stroke-width="1.8"/>'+text(x,y,marks[s],16,"white",700));
+       symbols.push('<circle cx="'+x+'" cy="'+y+'" r="'+(weighted?10.8:14.5)+'" fill="'+(weighted&&s===inspected?"var(--blue)":"#192f4b")+'" stroke="white" stroke-width="1.5"/>'+text(x,y,marks[s],weighted?14:16,"white",700));
     }
  }
  function edge(s,n,p){
@@ -328,7 +391,16 @@ function drawMap(host,model,kind){
     const angle=Math.atan2(v-y,u-x)*180/Math.PI;
     edges.push('<g transform="translate('+((x+u)/2)+' '+((y+v)/2)+') rotate('+angle+')"><path d="M-5-6 6 0-5 6Z" fill="var(--line)"/><path d="M-2.5-3 3 0-2.5 3Z" fill="white"/></g>');
  }
- model.outgoing.forEach((out,s)=>out.forEach((p,i)=>{if(p>0)edge(s,s+offsets[i],p)}));
+ if(weighted){
+    dice.edges.forEach(([s,a,n],i)=>{
+       const next=s+offsets[a], w=model[i], dx=X(next)-X(s), dy=Y(next)-Y(s);
+       const start=marks[s]?11.5:4.5, end=marks[next]?11.5:isGoal(next)>=0?13:4.5;
+       const len=Math.hypot(dx,dy)-start-end;
+       const angle=Math.atan2(dy,dx)*180/Math.PI;
+       const summary=label(s)+" "+arrows[a]+" · w = "+weightText(w)+(kind==="nn"?" ± "+weightText(run.sd[i]):"")+" · "+n+t("회"," demos");
+       edges.push('<g class="weight" data-id="'+s+'" data-action="'+a+'" transform="translate('+X(s)+' '+Y(s)+') rotate('+angle+') translate('+start+' 0)"><title>'+summary+'</title><rect y="-11" width="'+len+'" height="22" fill="transparent"/>'+weightArrow(w,len)+'</g>');
+    });
+ }else model.outgoing.forEach((out,s)=>out.forEach((p,i)=>{if(p>0)edge(s,s+offsets[i],p)}));
  if(focused&&trace.length){
     const poly=(pts,w,opacity)=>'<polyline points="'+pts.map(point).join(" ")+'" fill="none" stroke="var(--line)" stroke-linejoin="round" stroke-linecap="round" stroke-width="'+w+'" opacity="'+opacity+'"/>';
     if(mode!=="manual")edges.push(poly(trace,8,.30));
@@ -338,7 +410,7 @@ function drawMap(host,model,kind){
  if(!host.querySelector(".board")){
     host.innerHTML='<svg class="board" viewBox="0 0 570 592" role="group"></svg><div class="readout"></div>';
     host.querySelector("svg").addEventListener("click",e=>{
-       const tile=e.target.closest(".tile");
+       const tile=e.target.closest(".tile,.weight");
        if(!tile)return;
        const s=Number(tile.dataset.id),g=isGoal(s);
        if(plain&&g>=0&&mode!=="manual")choose(g);
@@ -346,13 +418,13 @@ function drawMap(host,model,kind){
     });
  }
  const svg=host.querySelector(".board");
- svg.setAttribute("aria-label",(plain?t("시연","Demonstrations"):kind+" KL")+t(" 미로"," maze"));
+ svg.setAttribute("aria-label",(plain?t("시연","Demonstrations"):weighted?methodName(kind)+" DICE, α = "+run.alpha:kind+" KL")+t(" 미로"," maze"));
  svg.innerHTML=inner;
  cellReadout(host,model,kind);
 }
 function inspectCell(s,focus){
  inspected=s;
- if(comparing)drawPolicies();else drawDemo();
+ if(view==="dice")drawDice();else if(view==="kl")drawPolicies();else drawDemo();
  if(focus)$(focus+"Board").querySelector("select").focus({preventScroll:true});
 }
 function drawDemo(){
@@ -394,6 +466,43 @@ function drawPolicies(){
 }
 function initPolicies(){
  $("panels").innerHTML=["Joint","Action"].map(name=>'<div class="card mapcard kl" style="--line:var(--'+name.toLowerCase()+')"><div class="line panel-title"><h2>'+name+' KL</h2><div class="up" id="'+name+'split"></div></div><div class="mapbox" id="'+name+'Board"></div><div class="legend" id="'+name+'legend"></div><dl class="metrics under" id="'+name+'stats"></dl></div>').join("");
+}
+// H50 DICE maps assign an exact boundary to the lower interval.
+const bins=[.01,.5,.9,1.1,2,4];
+const colors=["#8b3d1f","#d7763b","#eeb175","#87969a","#71afa3","#237e78","#004c52"];
+const weightText=w=>w===0?"0":w.toFixed(4);
+const methodName=kind=>kind==="tab"?"Tabular":t("신경망","Neural network");
+function weightArrow(w,len){
+ const color=colors[bins.filter(limit=>w>limit).length];
+ const width=2.65+.28*w, head=7.25+.34*w, neck=len-Math.min(11,len*.53);
+ return '<polygon fill="'+color+'" stroke="'+color+'" stroke-width=".7" stroke-linejoin="round" points="0,'+(-width)+' '+neck+','+(-width)+' '+neck+','+(-head)+' '+len+',0 '+neck+','+head+' '+neck+','+width+' 0,'+width+'"/>';
+}
+function initDice(){
+ $("alphas").innerHTML="<b>α</b>"+dice.runs.map(r=>'<button data-alpha="'+r.alpha+'" aria-label="α = '+r.alpha+'">'+r.alpha+'</button>').join("");
+ $("dicePanels").innerHTML=["tab","nn"].map(kind=>'<div class="card mapcard"><div class="line panel-title"><h2 id="'+kind+'Title"></h2><div class="up" id="'+kind+'Up"></div></div><div class="mapbox" id="'+kind+'Board"></div><div class="legend" id="'+kind+'Legend"></div></div>').join("");
+ const labels=["≤0.01","0.01–0.5","0.5–0.9","0.9–1.1","1.1–2","2–4",">4"];
+ $("diceLegend").innerHTML='<strong>Pearson DICE · w</strong>'+[0,.25,.7,1,1.5,3,6].map((v,i)=>
+    '<span><svg viewBox="-1 -11 33 22" aria-hidden="true">'+weightArrow(v,31)+'</svg>'+labels[i]+'</span>').join("");
+}
+function drawDice(){
+ ["tab","nn"].forEach((kind,i)=>{
+    $(kind+"Title").textContent=methodName(kind)+(i?t(" · 10개 seed 평균"," · 10 seeds"):"");
+    $(kind+"Up").textContent=t("가중 BC 목표","Weighted BC")+"   A ↑ "+percent(run.up[i]);
+    $(kind+"Legend").innerHTML=legend();
+    drawMap($(kind+"Board"),run[kind],kind);
+ });
+ $("diceTitle").textContent=t("주요 행동의 가중치 w","Action weights w")+" · α = "+run.alpha;
+ $("diceError").textContent=t("55개 쌍의 평균 절대오차 ","MAE across 55 pairs ")+run.mae.toFixed(5);
+ const header=[t("행동","Action"),t("시연","Demos"),"Tabular",t("신경망","Neural"),t("표준편차","SD")];
+ let body="";
+ for(const [s,a] of [[809,0],[809,1],[412,0],[412,2],[411,3],[1111,0],[1111,1]]){
+    const i=dice.edges.findIndex(([src,action])=>s===src&&a===action);
+    const active=inspected===s;
+    body+='<tr class="dice-row'+(active?' active':'')+'" data-cell="'+s+'"><td><button aria-pressed="'+active+'">'+marks[s]+' '+arrows[a]+'<span class="pos">'+coords(s)+'</span></button></td><td>'+dice.edges[i][2]+'</td><td>'+weightText(run.tab[i])+'</td><td>'+weightText(run.nn[i])+'</td><td>'+weightText(run.sd[i])+'</td></tr>';
+ }
+ $("diceTable").innerHTML='<thead><tr>'+header.map(h=>'<th scope="col">'+h+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody>';
+ $("diceNote").textContent=t("화살표는 시연 한 건에 곱하는 가중치 w입니다. 0을 포함해 전체 시연 전이 9,760건에서 평균이 1입니다. 시연이 없는 방향에는 화살표가 없습니다. 신경망은 2만 회 갱신 후 추가 최적화 전의 결과이며, 표준편차는 seed 0~9 사이에서 계산했습니다.",
+ "Arrows show the weight w per demonstrated action. The average over all 9,760 transitions, including zeros, is 1. No arrow means no demonstration. Neural results use 20,000 updates before further optimization. SD is the sample standard deviation across seeds 0–9.");
 }
 function stop(){
  clearInterval(timer);timer=null;
@@ -461,18 +570,26 @@ function play(){
  drawDemo();
 }
 function syncButtons(){
- pressed("demoTab",!comparing);pressed("klTab",comparing);
+ for(const id of ["demo","kl","dice"])pressed(id+"Tab",view===id);
  pressed("demoPaths",!showShortest);pressed("shortPaths",showShortest);
  all("[data-lambda]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.lambda===lambda)));
+ all("[data-alpha]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.alpha===run.alpha)));
 }
 function show(){
  const hash=location.hash.slice(1);
- comparing=hash==="kl-1"||hash==="kl-2";
- if(comparing)lambda=Number(hash.slice(-1));
- $("demo").hidden=comparing;$("demoContext").hidden=comparing;
- $("kl").hidden=!comparing;$("lambdas").hidden=!comparing;
+ const requested=dice.runs.find(r=>hash==="dice-"+r.alpha);
+ const next=requested||hash==="dice"?"dice":hash==="kl-1"||hash==="kl-2"?"kl":"demo";
+ if(next!==view)reset();
+ view=next;
+ if(requested)run=requested;
+ if(view==="kl")lambda=Number(hash.slice(-1));
+ $("demo").hidden=$("demoContext").hidden=view!=="demo";
+ $("kl").hidden=$("lambdas").hidden=view!=="kl";
+ $("dice").hidden=$("alphas").hidden=view!=="dice";
+ $("hint").textContent=view==="dice"?t("칸이나 화살표를 누르면 두 지도에서 같은 행동의 w를 볼 수 있어요.","Select a cell or arrow to compare its weights on both maps."):t("칸을 누르면 방문 빈도와 그 칸에서의 행동 확률을 볼 수 있어요.","Select a cell to see visitation and action probabilities.");
+ $("footModel").textContent="H = 50　·　γ = 0.99　·　"+(view==="dice"?"Pearson OptiDICE":"Tabular");
  syncButtons();
- if(comparing)drawPolicies();else{drawDemo();drawTable()}
+ if(view==="dice")drawDice();else if(view==="kl")drawPolicies();else{drawDemo();drawTable()}
 }
 function translate(){
  document.documentElement.lang=en?"en":"ko";
@@ -482,19 +599,22 @@ function translate(){
  $("tabs").setAttribute("aria-label",t("화면 선택","View"));
  $("demoTab").innerHTML=icon("map")+t("환경과 시연","Maze & demos");
  $("klTab").innerHTML=icon("compare")+t("KL 정책 비교","KL policies");
+ $("diceTab").innerHTML=icon("weight")+"DICE ratio";
  $("demoContext").innerHTML=t("시연 400개<i></i>전이 9,760개<i></i>73칸","400 demos<i></i>9,760 transitions<i></i>73 cells");
  $("mapTitle").textContent=t("시연 경로","Demonstrations");
  $("routesTitle").textContent=t("경로별 Return","Route returns");
  $("demoPaths").textContent=t("시연 기준","Demos");
  $("shortPaths").textContent=t("최단 경로","Shortest");
  $("routeHint").textContent=t("A에서 위와 오른쪽으로 200개씩 배분했어요. 양쪽 모두 +60 시연이 80%, +80 시연이 20%예요.","200 demos per branch at A. Each branch splits 80% to +60 and 20% to +80.");
- $("hint").textContent=t("칸을 누르면 방문 빈도와 그 칸에서의 행동 확률을 볼 수 있어요.","Select a cell to see visitation and action probabilities.");
  $("scrub").setAttribute("aria-label",t("경로 시점","Route step"));
  $("rulesTitle").textContent=t("환경과 계산 규칙","Rules and metrics");
  $("close").setAttribute("aria-label",t("닫기","Close"));
  $("rulesText").innerHTML=t(
  '<p><strong>이동</strong>　S (1, 1)에서 시작해 상하좌우로 한 칸씩 움직입니다. 위로 가면 y가 증가합니다. 빈 공간은 벽입니다. 벽에 막혀도 한 걸음이 지나며 자동 이동은 없습니다.</p><p><strong>보상</strong>　별이나 세모를 밟으면 표시된 보상을 한 번 받고 종료합니다. 다른 칸의 보상은 0이며 50걸음까지 목표에 닿지 못하면 수익은 0입니다.</p><p><strong>Return</strong>　T번째 걸음에서 끝날 때 수익은 보상 × 0.99<sup>T−1</sup>입니다. 지도에서 선은 굵을수록 많이 지나는 구간입니다. 경로를 선택하면 한 가지 이동 예시가 표시됩니다.</p><p><strong>시연</strong>　S부터 A까지 네 경로를 고르게 사용합니다. A에서 위로 가면 B에서, 오른쪽으로 가면 R에서 다시 선택합니다. B에서 아래로 가면 C입니다. 재생 버튼은 전체 보기에서 시연 하나를 무작위로 고릅니다.</p><p><strong>두 KL 정책</strong>　시연에 나온 행동만 사용해 (1 − γ) × 기대 Return − λ × KL을 최대화한 표 정책입니다. Joint KL은 상태와 행동의 할인 점유율을, Action KL은 방문한 상태에서의 행동 분포를 시연과 비교합니다. 별도의 탐색이나 온라인 학습은 없습니다.</p>',
  '<p><strong>Movement</strong>　Start at S (1, 1). One action moves one cell up, right, down or left. Up increases y. Empty space is a wall. Trying to enter a wall uses a step without moving. There is no automatic movement.</p><p><strong>Reward</strong>　Reaching a star or triangle pays its reward once and ends the episode. Other steps pay zero. The horizon is 50 steps.</p><p><strong>Return</strong>　A goal reached on step T pays reward × 0.99<sup>T−1</sup> in discounted return. Thicker lines indicate more frequently traversed segments. Selecting a goal shows one example path.</p><p><strong>Demos</strong>　Four equally represented paths lead to A. Going up leads to B and going right leads to R. Moving down from B reaches C. Play demo samples one demonstration from the overview.</p><p><strong>KL policies</strong>　These tabular policies maximize (1 − γ) × expected return − λ × KL on demonstrated actions. Joint KL compares discounted state–action occupancies. Action KL compares action distributions at visited states. Both use demonstrations as the reference. No extra exploration or online learning is applied.</p>');
+ $("rulesText").innerHTML+=t(
+ '<p><strong>Pearson DICE</strong>　색은 시연 한 건의 가중치 w입니다. 각 모델의 전체 시연 평균을 1로 맞췄습니다. 신경망은 (x/14, y/14)로 학습한 SR과 Fourier 특징을 사용합니다. 두 지도 모두 실제 종료 시 다음 상태의 가치를 0으로 둡니다. 가중 BC 목표는 각 칸에서 행동별 시연 횟수와 w를 곱하고 합이 1이 되도록 나눈 값입니다. A의 위쪽 확률은 seed별로 구한 뒤 평균했습니다. 표의 오차는 시연에 나온 55개 상태·행동 쌍과 10개 seed에 같은 비중을 줬습니다.</p>',
+ '<p><strong>Pearson DICE</strong>　Each arrow shows the weight w per demonstrated transition, normalized to mean 1 for each model. The neural model uses successor and Fourier features of (x/14, y/14). Both methods mask the next value at termination. The weighted BC target at a cell is proportional to each action’s demonstration count times w. Upward probabilities at A are averaged after computing them per seed. Mean absolute error gives equal weight to the 55 observed state–action pairs and 10 seeds.</p>');
  show();
 }
 $("routes").onclick=e=>{
@@ -507,7 +627,7 @@ $("playBtn").onclick=play;
 $("scrub").oninput=e=>{stop();step=+e.target.value;drawDemo()};
 all("[data-a]").forEach(b=>b.onclick=()=>move(+b.dataset.a));
 document.addEventListener("keydown",e=>{
- if($("rules").open||comparing||e.target.matches("select,input")||e.altKey||e.ctrlKey||e.metaKey)return;
+ if($("rules").open||view!=="demo"||e.target.matches("select,input")||e.altKey||e.ctrlKey||e.metaKey)return;
  if(e.key==="Escape"){reset();drawDemo();drawTable()}
  const a=["ArrowUp","ArrowRight","ArrowDown","ArrowLeft"].indexOf(e.key);
  if(mode==="manual"&&a>=0){e.preventDefault();move(a)}
@@ -522,15 +642,21 @@ function routeType(shorter){
 $("demoPaths").onclick=()=>routeType(false);
 $("shortPaths").onclick=()=>routeType(true);
 $("langBtn").onclick=()=>{en=!en;translate()};
-$("rulesBtn").onclick=()=>{stop();updatePlayer();$("rules").showModal()};
+$("rulesBtn").onclick=()=>{if(timer){stop();updatePlayer()}$("rules").showModal()};
 $("close").onclick=()=>$("rules").close();
 $("demoTab").onclick=()=>{location.hash="demo"};
 $("klTab").onclick=()=>{location.hash="kl-"+lambda};
+$("diceTab").onclick=()=>{location.hash="dice-"+run.alpha};
+$("diceTable").onclick=e=>{
+ const row=e.target.closest("[data-cell]");
+ if(!row)return;
+ inspectCell(+row.dataset.cell);
+ $("dicePanels").scrollIntoView({block:"nearest"});
+};
+initDice();
+all("[data-alpha]").forEach(b=>b.onclick=()=>{location.hash="dice-"+b.dataset.alpha});
 all("[data-lambda]").forEach(b=>b.onclick=()=>{location.hash="kl-"+b.dataset.lambda});
-window.addEventListener("hashchange",()=>{
- if(comparing!==(location.hash==="#kl-1"||location.hash==="#kl-2"))reset();
- show();
-});
+window.addEventListener("hashchange",show);
 initPolicies();
 translate();
 </script>
