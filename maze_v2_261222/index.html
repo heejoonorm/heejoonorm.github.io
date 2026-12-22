@@ -115,6 +115,19 @@ input[type=range]{accent-color:var(--blue);min-width:30px;width:100%}
 #dice .compare h2{padding:0}
 #dice .compare .line{padding:16px 20px 12px;flex-wrap:wrap;gap:5px 10px}
 #diceError{font-size:13px;font-weight:600;color:#285473}
+.training{margin-top:18px;padding:18px 21px 5px}
+.training .note{margin:6px 0 14px}
+.training ol{list-style:none;margin:0;padding:0;counter-reset:step}
+.training li{counter-increment:step;display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap:24px;align-items:center;border-top:1px solid var(--faint);padding:14px 0}
+.training h3{margin:0 0 4px;font-size:15px}
+.training h3:before{content:counter(step,decimal-leading-zero);color:var(--blue);font:600 13px ui-monospace,monospace;margin-right:9px}
+.training li p{font-size:13px;line-height:1.6;color:var(--sub)}
+.training code{display:block;background:#f4f7fb;border-radius:8px;padding:10px 14px;font:13px/1.65 ui-monospace,"SFMono-Regular",Consolas,monospace;color:#193d62;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:875px){
+ .training{padding:15px 13px 0}
+ .training li{grid-template-columns:100%;gap:8px}
+ .training code{font-size:12px;padding:9px 10px}
+}
 .metrics{display:flex;justify-content:space-around;align-items:center;gap:5px}
 .metrics div{text-align:center}
 .metrics dd{font-size:20px;font-weight:650}
@@ -262,6 +275,11 @@ dialog strong{color:#294b91}
     <div class="line"><h2 id="diceTitle"></h2><span id="diceError"></span></div>
     <table id="diceTable"></table>
     <p class="note" id="diceNote"></p>
+  </section>
+  <section class="card training" aria-labelledby="trainingTitle">
+    <h2 id="trainingTitle"></h2>
+    <p class="note" id="trainingInput"></p>
+    <ol id="trainingSteps"></ol>
   </section>
  </section>
  <footer><span id="hint"></span><span id="footModel"></span></footer>
@@ -600,6 +618,47 @@ function translate(){
  $("demoTab").innerHTML=icon("map")+t("환경과 시연","Maze & demos");
  $("klTab").innerHTML=icon("compare")+t("KL 정책 비교","KL policies");
  $("diceTab").innerHTML=icon("weight")+"DICE ratio";
+ $("trainingTitle").textContent=t("신경망 DICE 학습 과정","Neural DICE training");
+ $("trainingInput").textContent=t(
+    "시연 전이 D에서 균등 표집합니다. s = (x, y) / 14, a는 원핫 벡터, d는 종료 시 1입니다. 첫 두 단계는 Adam으로 학습합니다 (학습률 0.0003, 배치 256).",
+    "Sample transitions uniformly from D. Use s = (x, y) / 14, one-hot a and d = 1 at termination. Steps 1 and 2 use Adam with a learning rate of 0.0003 and batches of 256.");
+ const stages=[
+   [t("전이 특징 φ 학습","Learn transition features φ"),
+    t("64차원 특징으로 다음 좌표와 종료 여부, 행동, 보상을 예측합니다. 보상은 이 단계에서만 시연 최댓값 80으로 나눕니다.",
+      "Predict next coordinates, termination, action and reward from 64 features. Scale reward by the demo maximum of 80 only here."),
+    `repeat 5,000 times
+  z ← φ(s, a)   # MLP 6 → 64 → 64
+  L ← MSE(predict(z), [s′, d]) + MSE(decode(z), a)
+  update φ and decoders on L + 0.1 MSE(reward(z), r/80)`],
+   [t("SR 특징 ψ 학습","Learn successor features ψ"),
+    t("φ를 고정합니다. 시연 경로를 따라 앞으로 누적될 φ의 할인합을 64차원 ψ로 추정합니다. 종료하면 다음 상태 항이 사라집니다.",
+      "Freeze φ. Fit 64-dimensional ψ to the discounted sum of φ along demonstrations. Terminal transitions have no bootstrap term."),
+    `ψ_target ← copy(ψ)
+repeat 10,000 times
+  y ← φ(s, a) + γ(1 − d) ψ_target(s′)
+  update ψ on MSE(ψ(s), stop_gradient(y))
+  ψ_target ← 0.995 ψ_target + 0.005 ψ`],
+   [t("두 종류의 Fourier 특징","Two sets of Fourier features"),
+    t("ψ를 고정하고 차원별 RMS로 나눕니다. 상태에는 코사인 32개를 더하고, 회귀에는 별도의 128개를 씁니다. 회귀 대역폭 h는 시연 20%로 검증한 뒤 전체 데이터로 다시 적합합니다.",
+      "Freeze ψ and divide by per-feature RMS. Add 32 cosines to the state and use 128 separate cosines for regression. Select h on 20% of episodes and refit on all data."),
+    `cosₖ(u, h) = cos(uΩ/h + b)   # k fixed frequencies
+Ωᵢⱼ ~ N(0, 1),  bⱼ ~ Uniform(−π, π)
+F(s) ← [ψ(s)/RMS, cos₃₂(s, 0.12), 1]
+X ← [cos₁₂₈([s, a], h), 1]   # h ∈ {0.30, 0.15, 0.075}
+r̂, F̂′ ← ridge(X → [r, F(s′)], 10⁻⁹)`],
+   [t("α별 Pearson 가중치 w","Pearson weights w for each α"),
+    t("Δ의 이차 모멘트로 좌표계를 변환해 시작 특징에도 같은 변환을 적용합니다. 배치 2,048개로 SGD를 수행하고 마지막 1만 회의 평균 θ로 가중치를 다시 계산합니다.",
+      "Whiten Δ using its second moment and apply the same transform to start features. Run SGD with batches of 2,048 and recompute weights using the mean θ of the last 10,000 updates."),
+    `Δ ← F(s) − γ(1 − d) F̂′
+Z, c ← whiten_together(Δ, (1 − γ) mean_start F)
+w_raw(θ) = max(0, 1 + (r̂ − Zθ) / α)
+for t = 1 … 20,000 from θ = 0
+  η ← 0.04 / (1 + t/2000)
+  θ ← θ − η (c − mean_batch[w_raw(θ) Z])
+w ← w_raw(θ_avg) / mean_D[w_raw(θ_avg)]`]
+ ];
+ $("trainingSteps").innerHTML=stages.map(([title,detail,code])=>
+   '<li><div><h3>'+title+'</h3><p>'+detail+'</p></div><code>'+code+'</code></li>').join("");
  $("demoContext").innerHTML=t("시연 400개<i></i>전이 9,760개<i></i>73칸","400 demos<i></i>9,760 transitions<i></i>73 cells");
  $("mapTitle").textContent=t("시연 경로","Demonstrations");
  $("routesTitle").textContent=t("경로별 Return","Route returns");
