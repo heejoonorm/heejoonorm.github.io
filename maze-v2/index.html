@@ -309,17 +309,19 @@ dialog strong{color:#294b91}
 #iqCell{min-width:106px}
 #iqToggle{font-size:13px;font-weight:550;background:#f2f6fc;color:#27477a;padding-inline:10px}
 #iqToggle:hover{background:#e2ebfc}
-#iqBoard .iq-arrow{fill:var(--line)}
+#iqBoard .iq-arrow{color:#424b55}
+#iqBoard .iq-marker{pointer-events:all;cursor:pointer;touch-action:manipulation}
+#iqBoard .iq-marker:hover circle{fill:#315682}
 #iqBoard.spotlight{background:#162b40;border-radius:12px;overflow:hidden}
 #iqBoard.spotlight .board>text{fill:#8ca2bb}
 #iqBoard.spotlight .tile{opacity:.29}
 #iqBoard.spotlight .sample{opacity:.58}
-#iqBoard.spotlight .iq-arrow{fill:#0c243d}
+#iqBoard.spotlight .iq-arrow{color:#102334}
 #iqBoard.spotlight .tile:hover{opacity:.55}
 #iqBoard.spotlight .tile:hover rect{stroke:white}
 #iqBoard.spotlight .tile.current{opacity:0}
 #iqFocus{position:absolute;z-index:1;transform:translate(-50%,-50%);pointer-events:none;display:grid;align-items:center;justify-items:center;gap:clamp(3px,.9cqw,5px);grid-template-columns:5.35em 2.75em 5.35em;grid-template-areas:". up ." "left mid right" ". down .";font-size:clamp(12px,3.15cqw,16px);font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums;filter:drop-shadow(0 2px 5px #081a3544)}
-#iqFocus .iq-center{grid-area:mid;width:100%;aspect-ratio:1;display:grid;place-items:center;border:3px solid #ffcf65;border-radius:7px;background:#ffecb4;color:#694200}
+#iqFocus .iq-center{grid-area:mid;width:100%;aspect-ratio:1;display:grid;place-items:center;border:3px solid #ffcf65;border-radius:7px;background:#ffecb4;color:#343b43}
 #iqFocus .iq-center svg{width:90%;height:90%}
 .iq-action{display:grid;place-items:center;width:5.35em;background:#f7fafc;border:1.5px solid #c2d2df;border-radius:8px;padding:.31em 0;gap:2px;color:#152c46;white-space:nowrap}
 .iq-action small{color:inherit;font-size:.84em;font-weight:600}
@@ -699,10 +701,13 @@ function mazeBase(kind,current){
     const fill=r?({40:"#ffe4e6",60:"#ffefc9",80:"#dbeaff",100:"#d2f4e4"})[r]:"#e9eff5";
     const events=kind==="demo"&&g>=0?t("경로 보기","Show route"):t("칸 정보","Inspect");
     const attrs=' data-id="'+s+'" aria-label="'+events+' '+label(s)+(r?", +"+r:"")+'"';
-    pieces.push('<g class="tile'+(s===current?' current':'')+'" role="button"'+attrs+'><rect x="'+(x-19)+'" y="'+(y-18.7)+'" width="38" height="37.4" rx="5" fill="'+fill+'" stroke="'+(s===current?"#7993b9":"none")+'" stroke-width="2"/></g>');
+    const junction=kind==="iql"&&marks[s]&&s!==101;
+    const selected=s===current&&kind!=="iql";
+    const stroke=junction?"#a6abb0":selected?"#7993b9":"none";
+    pieces.push('<g class="tile'+(s===current?' current':'')+'" role="button"'+attrs+'><rect x="'+(x-19)+'" y="'+(y-18.7)+'" width="38" height="37.4" rx="5" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(junction?1.15:2)+'"/></g>');
     if(g>=0){
        symbols.push('<path transform="translate('+x+' '+y+') scale('+(weighted?.78:1)+')" d="'+shape(r)+'" fill="var(--r'+r+')" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>');
-    }else if(marks[s]){
+    }else if(marks[s]&&kind!=="iql"){
        symbols.push('<circle cx="'+x+'" cy="'+y+'" r="'+(weighted?10.8:14.5)+'" fill="'+(weighted&&s===current?"var(--blue)":"#192f4b")+'" stroke="white" stroke-width="1.5"/>'+mapText(x,y,marks[s],weighted?14:16,"white",700));
     }
  }
@@ -1030,16 +1035,20 @@ function iqLayout(){
 
 function iqBoard(pi,q){
  const s=iq.cell,board=$("iqBoard"),svg=board.querySelector("svg"),focus=$("iqFocus");
- const arrow=a=>'<path d="M0 10V-9 M-7 -2L0 -9L7 -2" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="rotate('+(a*90)+')"/>';
+ const arrow=a=>'<path d="M0 9V-9 M-6.5 -2.5L0 -9L6.5 -2.5" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="rotate('+(a*90)+')"/>';
  const {pieces,symbols}=mazeBase("iql",s);
  const modes=iqData.cells.map((id,i)=>{
   const a=iqMode(pi[i]);
-  // Leave the landmark letters visible by putting their arrowheads on the circle rim.
-  const path=marks[id]?"M-6 -12L0 -20L6 -12Z":"M-2.5 10V-1H-8L0 -11L8 -1H2.5V10Z";
-  return '<g class="iq-arrow" data-source="'+id+'" data-mode="'+a+'" transform="translate('+point(id)+') rotate('+(a*90)+')"><path d="'+path+'" stroke="'+(marks[id]?"white":"none")+'" stroke-width="1.2" stroke-linejoin="round"/></g>';
+  return '<g class="iq-arrow" data-source="'+id+'" data-mode="'+a+'" transform="translate('+point(id)+')">'+arrow(a)+'</g>';
  }).join("");
+ // Place S in the empty diagonal gap, outside the action arrow at (1, 1).
+ const x=X(202),y=Y(202);
+ const start='<g class="iq-marker" data-mark="101" aria-hidden="true"><title>'+label(101)+'</title>'+
+  '<path d="M'+(X(101)+18)+' '+(Y(101)-18)+'L'+x+' '+y+'" stroke="#647892" stroke-width="1.8"/>'+
+  '<circle cx="'+x+'" cy="'+y+'" r="13.5" fill="#192f4b" stroke="white" stroke-width="1.5"/>'+
+  mapText(x,y,"S",16,"white",700)+'</g>';
  svg.setAttribute("aria-label",t("IQL 미로, 선택한 칸 ","IQL maze, selected cell ")+label(s));
- svg.innerHTML=pieces+'<g class="sample">'+symbols+modes+'</g>';
+ svg.innerHTML=pieces+'<g class="sample">'+symbols+modes+start+'</g>';
  board.classList.toggle("spotlight",iq.highlight);
  focus.hidden=!iq.highlight;
  const goal=isGoal(s);
@@ -1136,9 +1145,9 @@ function drawIQL(){
   new ResizeObserver(iqLayout).observe($("iqBoard"));
   $("iqToggle").onclick=()=>{iq.highlight=!iq.highlight;updateIQL()};
   $("iqBoard").onclick=e=>{
-   const tile=e.target.closest(".tile");
+   const tile=e.target.closest(".tile,.iq-marker");
    if(!tile)return;
-   const id=Number(tile.dataset.id);
+   const id=Number(tile.dataset.id??tile.dataset.mark);
    iq.highlight=id!==iq.cell||!iq.highlight;
    iq.cell=id;
    updateIQL();
