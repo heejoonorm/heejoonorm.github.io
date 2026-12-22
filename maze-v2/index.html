@@ -310,8 +310,6 @@ dialog strong{color:#294b91}
 #iqToggle{font-size:13px;font-weight:550;background:#f2f6fc;color:#27477a;padding-inline:10px}
 #iqToggle:hover{background:#e2ebfc}
 #iqBoard .iq-arrow{color:#424b55}
-#iqBoard .iq-marker{pointer-events:all;cursor:pointer;touch-action:manipulation}
-#iqBoard .iq-marker:hover circle{fill:#315682}
 #iqBoard.spotlight{background:#162b40;border-radius:12px;overflow:hidden}
 #iqBoard.spotlight .board>text{fill:#8ca2bb}
 #iqBoard.spotlight .tile{opacity:.29}
@@ -698,12 +696,13 @@ function mazeBase(kind,current){
  }
  for(const s of cells){
     const x=X(s),y=Y(s), g=isGoal(s),r=g<0?0:goals[g].reward;
-    const fill=r?({40:"#ffe4e6",60:"#ffefc9",80:"#dbeaff",100:"#d2f4e4"})[r]:"#e9eff5";
+    const floor=kind==="iql"&&s===101?"#cbdff9":"#e9eff5";
+    const fill=r?({40:"#ffe4e6",60:"#ffefc9",80:"#dbeaff",100:"#d2f4e4"})[r]:floor;
     const events=kind==="demo"&&g>=0?t("경로 보기","Show route"):t("칸 정보","Inspect");
     const attrs=' data-id="'+s+'" aria-label="'+events+' '+label(s)+(r?", +"+r:"")+'"';
     const junction=kind==="iql"&&marks[s]&&s!==101;
     const selected=s===current&&kind!=="iql";
-    const stroke=junction?"#a6abb0":selected?"#7993b9":"none";
+    const stroke=junction?"#598bea":selected?"#7993b9":"none";
     pieces.push('<g class="tile'+(s===current?' current':'')+'" role="button"'+attrs+'><rect x="'+(x-19)+'" y="'+(y-18.7)+'" width="38" height="37.4" rx="5" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(junction?1.15:2)+'"/></g>');
     if(g>=0){
        symbols.push('<path transform="translate('+x+' '+y+') scale('+(weighted?.78:1)+')" d="'+shape(r)+'" fill="var(--r'+r+')" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>');
@@ -1041,14 +1040,8 @@ function iqBoard(pi,q){
   const a=iqMode(pi[i]);
   return '<g class="iq-arrow" data-source="'+id+'" data-mode="'+a+'" transform="translate('+point(id)+')">'+arrow(a)+'</g>';
  }).join("");
- // Place S in the empty diagonal gap, outside the action arrow at (1, 1).
- const x=X(202),y=Y(202);
- const start='<g class="iq-marker" data-mark="101" aria-hidden="true"><title>'+label(101)+'</title>'+
-  '<path d="M'+(X(101)+18)+' '+(Y(101)-18)+'L'+x+' '+y+'" stroke="#647892" stroke-width="1.8"/>'+
-  '<circle cx="'+x+'" cy="'+y+'" r="13.5" fill="#192f4b" stroke="white" stroke-width="1.5"/>'+
-  mapText(x,y,"S",16,"white",700)+'</g>';
  svg.setAttribute("aria-label",t("IQL 미로, 선택한 칸 ","IQL maze, selected cell ")+label(s));
- svg.innerHTML=pieces+'<g class="sample">'+symbols+modes+start+'</g>';
+ svg.innerHTML=pieces+'<g class="sample">'+symbols+modes+'</g>';
  board.classList.toggle("spotlight",iq.highlight);
  focus.hidden=!iq.highlight;
  const goal=isGoal(s);
@@ -1065,7 +1058,7 @@ function iqBoard(pi,q){
  $("iqToggle").textContent=iq.highlight?t("전체 보기","Overview"):t("선택 강조","Focus");
  $("iqMapNote").textContent=iq.highlight&&goal<0?
   t("각 방향에 Q값과 Actor 확률을 표시했어요. 화살표와 초록색은 최빈 행동이에요.","Each label shows Q above the actor probability. The arrow and green label mark the most likely action."):
-  t("화살표는 Actor의 최빈 행동이에요. 칸을 눌러 네 방향의 값을 확인하세요.","Arrows show the most likely actor action. Select a cell to inspect all four directions.");
+  t("하늘색 칸은 시작점이고 화살표는 Actor의 최빈 행동이에요. 칸을 눌러 네 방향의 값을 확인하세요.","The light blue cell marks the start. Arrows show the most likely actor action. Select a cell to inspect all four directions.");
  iqLayout();
 }
 function iqReadout(critic,qstep,run,astep){
@@ -1145,9 +1138,9 @@ function drawIQL(){
   new ResizeObserver(iqLayout).observe($("iqBoard"));
   $("iqToggle").onclick=()=>{iq.highlight=!iq.highlight;updateIQL()};
   $("iqBoard").onclick=e=>{
-   const tile=e.target.closest(".tile,.iq-marker");
+   const tile=e.target.closest(".tile");
    if(!tile)return;
-   const id=Number(tile.dataset.id??tile.dataset.mark);
+   const id=Number(tile.dataset.id);
    iq.highlight=id!==iq.cell||!iq.highlight;
    iq.cell=id;
    updateIQL();
