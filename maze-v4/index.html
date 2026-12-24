@@ -587,7 +587,9 @@ dialog strong{color:#294b91}
 #diceModels span{font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
 #diceModels button[aria-pressed=true]{background:#213d77;color:white}
 #diceModels button[aria-pressed=true] span{color:#d8e7ff}
-#diceInput{margin-right:auto}
+#diceInfo{display:flex;align-items:center;flex-wrap:wrap;gap:3px 14px;margin-right:auto}
+#mlpCsv{color:#1b4f9e;font-weight:650;text-underline-offset:3px;white-space:nowrap}
+#diceModels,#diceControls #alphas{flex-shrink:0}
 #diceFeatures.plain math:not(:first-child){display:none}
 #diceView #summarySeeds{padding:0}
 #diceFinding{margin:0 21px 14px;font-size:14px;line-height:1.65;color:#264468}
@@ -601,7 +603,7 @@ dialog strong{color:#294b91}
 @media(max-width:875px){
  #diceControls{flex-wrap:wrap;gap:7px}
  #diceControls #alphas{width:auto}
- #diceInput{order:3;width:100%}
+ #diceInfo{order:3;width:100%}
  #diceModels button{font-size:14px;padding-inline:10px}
 }
 @media(max-width:620px){
@@ -609,7 +611,7 @@ dialog strong{color:#294b91}
  #diceModels button{flex:1;flex-direction:column;gap:0;font-size:13px;padding:5px 2px;white-space:nowrap}
  #diceModels span{font-size:11px}
  #diceControls #alphas button{min-width:28px}
- #diceInput{font-size:12px}
+ #diceInfo{font-size:12px}
  #diceFinding{margin-inline:12px;font-size:13px}
  #diceSummary{table-layout:fixed}
  #diceSummary th{white-space:normal;font-size:12px}
@@ -703,7 +705,10 @@ dialog strong{color:#294b91}
     <button data-model="rff" aria-controls="nnBoard"><b>RFF + MLP</b><span></span></button>
     <button data-model="mlp" aria-controls="nnBoard"><b>MLP</b><span></span></button>
    </nav>
-   <span id="diceInput" class="note"></span>
+   <div id="diceInfo" class="note">
+    <span id="diceInput"></span>
+    <a id="mlpCsv" href="maze-v4-dice-mlp-cosine-alpha1.csv" download hidden></a>
+   </div>
    <div class="control" id="alphas" role="group" aria-label="Pearson α"></div>
   </div>
   <div class="card dice-key" id="diceLegend"></div>
@@ -1197,7 +1202,9 @@ function weightArrow(w,len){
 function describeDice(){
  const rff=diceModel==="rff";
  $("diceModels").setAttribute("aria-label",t("DICE 신경망 선택","DICE network"));
- $("diceInput").textContent=rff?t("좌표 2개 + 고정 푸리에 특징 64개","2 coordinates + 64 fixed Fourier features"):t("정규화한 좌표 2개만 입력","2 normalized coordinates only");
+ $("diceInput").textContent=rff?t("좌표 2개 + 고정 푸리에 특징 64개","2 coordinates + 64 fixed Fourier features"):t("좌표만 입력 · 후반 5만 회 cosine decay","Coordinates only · cosine decay over the last 50k updates");
+ $("mlpCsv").hidden=rff||run.alpha!==1;
+ $("mlpCsv").textContent=t("시드별 가중치 CSV ↓","Weights by seed CSV ↓");
  $("rffSetup").hidden=$("frequencyNote").hidden=!rff;
  $("diceFeatures").classList.toggle("plain",!rff);
  $("nuInput").textContent=rff?"u = B @ s\n    z = concat(s, cos(u), sin(u))":"z = s";
