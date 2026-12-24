@@ -343,12 +343,11 @@ dialog strong{color:#294b91}
 #iqPhase div{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:var(--sub)}
 #iqPhase b{color:var(--ink);font-weight:600}
 #iqPhase .current b,#iqPhase .current{color:#2054bd}
-#iqPanels{margin-top:16px;--arrow-color:#424b55}
+#iqPanels{margin-top:16px;--arrow-color:#075c37}
 #iqPanels.q-arrows{--arrow-color:#7041be}
 .iq-arrow-picker{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:var(--sub)}
 #iqArrows button{min-width:62px;font-weight:600}
 #iqPanels #iqArrows button[aria-pressed=true]{background:var(--arrow-color)}
-#iqBoard .iq-arrow{color:var(--arrow-color)}
 #iqBoard.spotlight{background:#162b40;border-radius:12px;overflow:hidden}
 #iqBoard.spotlight .board>text{fill:#8ca2bb}
 #iqBoard.spotlight .tile{opacity:.29}
@@ -357,7 +356,7 @@ dialog strong{color:#294b91}
 #iqBoard.spotlight .tile:hover rect{stroke:white}
 #iqBoard.spotlight .tile.current{opacity:0}
 #iqFocus{position:absolute;z-index:1;transform:translate(-50%,-50%);pointer-events:none;display:grid;align-items:center;justify-items:center;gap:clamp(3px,.9cqw,5px);grid-template-columns:5.35em 2.75em 5.35em;grid-template-areas:". up ." "left mid right" ". down .";font-size:clamp(12px,3.15cqw,16px);font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums;filter:drop-shadow(0 2px 5px #081a3544)}
-#iqFocus .iq-center{grid-area:mid;width:100%;aspect-ratio:1;display:grid;place-items:center;border:3px solid #ffcf65;border-radius:7px;background:#ffecb4;color:var(--arrow-color)}
+#iqFocus .iq-center{grid-area:mid;width:100%;aspect-ratio:1;display:grid;place-items:center;border:3px solid #ffcf65;border-radius:7px;background:white}
 #iqFocus .iq-center svg{width:90%;height:90%}
 .iq-action{display:grid;place-items:center;width:5.35em;background:#f7fafc;border:1.5px solid #c2d2df;border-radius:8px;padding:.31em 0;gap:2px;color:#152c46;white-space:nowrap}
 .iq-action small{color:inherit;font-size:.84em;font-weight:600}
@@ -870,6 +869,7 @@ const t=(ko,english)=>en?english:ko;
 const fmt=x=>x.toFixed(2);
 const percent=p=>p===0?"0%":Math.abs(p-1)<1e-12?"100%":p<.0001?"<0.01%":p>.99995?">99.99%":(p*100).toFixed(2)+"%";
 const arrows=["↑","→","↓","←"], offsets=[1,100,-1,-100];
+const canMove=(s,dest)=>cells.includes(dest);
 const marks={101:"S",809:"A",312:"B",311:"C",1111:"R"};
 const coords=id=>"("+Math.floor(id/100)+", "+id%100+")";
 const at=(goal,steps)=>goal.reward*gamma**(steps-1);
@@ -1234,6 +1234,79 @@ function play(){
  },220);
  drawDemo();
 }
+// Shared by IQL and weighted BC. Keep the color scale fixed across checkpoints.
+const iqGreen=[[205,235,199],[119,197,116],[36,140,71],[0,70,36]];
+const iqPurple=[[231,222,251],[187,156,236],[150,104,211],[93,45,159]];
+function iqArrowColor(value,byQ){
+ const colors=byQ?iqPurple:iqGreen;
+ const t=3*Math.max(0,Math.min(1,byQ?(value-60)/20:value));
+ const i=Math.min(2,Math.floor(t));
+ const rgb=colors[i].map((c,k)=>Math.round(c+(t-i)*(colors[i+1][k]-c)));
+ return "rgb("+rgb.join(",")+")";
+}
+
+function iqBoard(pi,values,directions,wallTip){
+ const s=iq.cell,board=$("iqBoard"),svg=board.querySelector("svg"),focus=$("iqFocus");
+ $("iqPanels").classList.toggle("q-arrows",iq.byQ);
+ pressed("iqActorArrows",!iq.byQ);
+ pressed("iqQArrows",iq.byQ);
+ const rows=iq.byQ?values:pi;
+ const shown=new Map();
+ iqData.cells.forEach((id,i)=>{
+  const cutoff=iq.byQ?rows[i][directions[i]]-1:.1;
+  shown.set(id,rows[i].map(v=>v>=cutoff));
+ });
+
+ // Arrows start at the cell center. Leave a gap before a wall or an opposing tip.
+ const width=X(201)-X(101),height=Y(101)-Y(102);
+ const glyphs=iqData.cells.map((id,i)=>rows[i].map((value,a)=>{
+  if(!shown.get(id)[a])return "";
+  const dest=id+offsets[a],blocked=!canMove(id,dest);
+  const opposing=!blocked && shown.get(dest)?.[(a+2)%4];
+  const pitch=a%2?width:height;
+  const tip=pitch*(blocked ? wallTip : opposing ? .454 : .5);
+  const base=.407*tip,half=.193*width*(blocked ? .84 : 1);
+  const color=iqArrowColor(value,iq.byQ);
+  return '<g data-action="'+a+'" transform="rotate('+(a*90-90)+')">'+
+   '<path d="M0 0H'+(base+.4)+'" stroke="'+color+'" stroke-width="'+(.047*width)+'"/>'+
+   '<path d="M'+tip+' 0L'+base+' '+(-half)+'V'+half+'Z" fill="'+color+'"/></g>';
+ }).join(""));
+ const {pieces,symbols}=mazeBase("iql",s);
+ const arrowsByCell=iqData.cells.map((id,i)=>
+  '<g class="iq-arrow" data-source="'+id+'" data-mode="'+directions[i]+'" transform="translate('+point(id)+')">'+glyphs[i]+'</g>'
+ ).join("");
+ const basis=iq.byQ?t("최대 Q값과 차이가 1 이내인 방향","Actions within 1 of the highest Q"):
+  t("Actor 확률이 10% 이상인 방향","Actions with at least 10% actor probability");
+ svg.setAttribute("aria-label",basis+t(" · 선택한 칸 "," · selected cell ")+label(s));
+ svg.innerHTML=pieces+'<g class="sample">'+symbols+arrowsByCell+'</g>';
+ board.classList.toggle("spotlight",iq.highlight);
+ focus.hidden=!iq.highlight;
+ const goal=isGoal(s);
+ focus.classList.toggle("terminal",goal>=0);
+ if(goal>=0){
+  const reward=goals[goal].reward;
+  focus.innerHTML=badge(reward)+'<strong>+'+reward+'</strong>';
+ }else{
+  const i=iqData.cells.indexOf(s),p=pi[i],q=values[i],best=directions[i];
+  const box=[-width/2,-height/2,width,height].join(" ");
+  focus.innerHTML='<div class="iq-center" data-mode="'+best+'"><svg viewBox="'+box+'">'+glyphs[i]+'</svg></div>'+
+   p.map((prob,a)=>'<div class="iq-action'+(a===best?' best':'')+'" data-dir="'+a+'"><strong><small>Q</small> '+fmt(q[a])+'</strong><span>'+iqProb(prob)+'</span></div>').join("");
+ }
+ const closeHint=t("Esc를 누르거나 같은 칸을 다시 누르면 미로 전체가 보여요.","Press Esc or select the same cell again to see the full maze.");
+ if(!iq.highlight){
+  $("iqMapNote").textContent=iq.byQ?
+   t("각 칸에서 최대 Q값과 차이가 1 이내인 방향을 모두 표시해요. Q값이 클수록 보라색이 진해져요.",
+     "Arrows show all actions within 1 of the highest Q in each cell. Darker purple means a higher Q."):
+   t("Actor 확률이 10% 이상인 방향을 모두 표시해요. 확률이 높을수록 초록색이 진해져요.",
+     "Arrows show all actions with at least 10% actor probability. Darker green means a higher probability.");
+ }else{
+  const hint=iq.byQ?t("가장 높은 Q값을 보라색으로 강조했어요. ","Purple highlights the highest Q value. "):
+   t("가장 높은 Actor 확률을 초록색으로 강조했어요. ","Green highlights the highest actor probability. ");
+  $("iqMapNote").textContent=(goal>=0?"":hint)+closeHint;
+ }
+ $("iqMapNote").textContent+="\n"+t("← → 키로 학습 시점을 바꿀 수 있어요.","Use ← and → to step through updates.");
+ iqLayout();
+}
 // The public arrays contain seed means. The metrics were evaluated per seed before averaging.
 let iqData,bcData;
 const iq = {model:"all",tau:3,beta:3,cell:809,highlight:false,byQ:false,explore:false};
@@ -1317,58 +1390,12 @@ function iqLayout(){
  focus.style.top=cy+"px";
 }
 
-function iqBoard(pi,values,directions){
- const s=iq.cell,board=$("iqBoard"),svg=board.querySelector("svg"),focus=$("iqFocus");
- $("iqPanels").classList.toggle("q-arrows",iq.byQ);
- pressed("iqActorArrows",!iq.byQ);
- pressed("iqQArrows",iq.byQ);
- function arrow(i){
-  const a=directions[i],value=(iq.byQ?values:pi)[i][a];
-  // Keep a fixed scale across checkpoints. Early Q estimates can be negative.
-  const size=iq.byQ ? Math.max(.4,Math.min(1,value/80)) : value;
-  const opacity=iq.byQ ? .25+.75*Math.max(0,Math.min(1,(value-60)/20)) : value;
-  return '<g opacity="'+opacity+'" transform="scale('+(24/18*size)+')">'+
-   '<path d="M0 9V-9 M-6.5 -2.5L0 -9L6.5 -2.5" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="rotate('+(a*90)+')"/></g>';
- }
- const {pieces,symbols}=mazeBase("iql",s);
- const modes=iqData.cells.map((id,i)=>{
-  const a=directions[i];
-  return '<g class="iq-arrow" data-source="'+id+'" data-mode="'+a+'" transform="translate('+point(id)+')">'+arrow(i)+'</g>';
- }).join("");
- const basis=iq.byQ?t("최대 Q값","Highest Q"):t("Actor 최빈 행동","Most likely actor action");
- svg.setAttribute("aria-label",basis+t(" 기준 미로, 선택한 칸 "," maze, selected cell ")+label(s));
- svg.innerHTML=pieces+'<g class="sample">'+symbols+modes+'</g>';
- board.classList.toggle("spotlight",iq.highlight);
- focus.hidden=!iq.highlight;
- const goal=isGoal(s);
- focus.classList.toggle("terminal",goal>=0);
- if(goal>=0){
-  const reward=goals[goal].reward;
-  focus.innerHTML=badge(reward)+'<strong>+'+reward+'</strong>';
- }else{
-  const i=iqData.cells.indexOf(s),p=pi[i],q=values[i],best=directions[i];
-  focus.innerHTML='<div class="iq-center" data-mode="'+best+'"><svg viewBox="-15 -15 30 30">'+arrow(i)+'</svg></div>'+
-   p.map((prob,a)=>'<div class="iq-action'+(a===best?' best':'')+'" data-dir="'+a+'"><strong><small>Q</small> '+fmt(q[a])+'</strong><span>'+iqProb(prob)+'</span></div>').join("");
- }
- const closeHint=t("Esc를 누르거나 같은 칸을 다시 누르면 미로 전체가 보여요.","Press Esc or select the same cell again to see the full maze.");
- if(!iq.highlight){
-  $("iqMapNote").textContent=iq.byQ?
-   t("보라색 화살표는 Q값이 가장 높은 방향을 가리켜요. 최대 Q값이 클수록 크고 진해져요.","Purple arrows point to the highest Q value and grow larger and darker as it rises."):
-   t("회색 화살표는 Actor의 최빈 행동을 가리켜요. 선택 확률이 높을수록 크고 진해져요.","Gray arrows show the most likely action and grow larger and darker with probability.");
- }else{
-  const hint=iq.byQ?t("보라색은 Q값이 가장 높은 방향이에요. ","Purple marks the highest Q value. "):
-   t("초록색은 Actor의 최빈 행동이에요. ","Green marks the most likely actor action. ");
-  $("iqMapNote").textContent=(goal>=0?"":hint)+closeHint;
- }
- $("iqMapNote").textContent+="\n"+t("← → 키로 학습 시점을 바꿀 수 있어요.","Use ← and → to step through updates.");
- iqLayout();
-}
 function iqReadout(critic,qstep,run,astep){
  const s=iq.cell,i=iqData.cells.indexOf(s),g=isGoal(s);
  const metric=run.metrics[astep],pi=run.pi[astep];
  const values=critic.q[qstep],q=values[i];
  const directions=(iq.byQ?values:pi).map(row=>row.indexOf(Math.max(...row)));
- iqBoard(pi,values,directions);
+ iqBoard(pi,values,directions,.41);
  $("iqLocation").textContent=label(s);
  $("iqMetrics").innerHTML=[["Return",fmt(metric.J)],[t("동쪽 +80","East +80"),percent(metric.goal_13_13)],[t("C 방문","Reach C"),percent(metric.C_visit)]].map(
   ([name,value])=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>').join("");
@@ -1385,7 +1412,7 @@ function iqReadout(critic,qstep,run,astep){
  const head=[t("행동","Action"),t("다음 칸","Next cell"),"Q(s, a)",t("Actor 확률","Actor probability")];
  let body="";
  for(let a=0;a<4;a++){
-  const dest=s+offsets[a],blocked=!cells.includes(dest);
+  const dest=s+offsets[a],blocked=!canMove(s,dest);
   const direction=arrows[a]+" "+t(["위","오른쪽","아래","왼쪽"][a],["Up","Right","Down","Left"][a]);
   const next=blocked?t("벽 · 제자리","Wall · stay"):label(dest);
   body+='<tr data-action="'+a+'" class="'+(a===directions[i]?"supported":"")+'"><td><span>'+direction[0]+'</span>'+direction.slice(2)+'</td><td>'+next+'</td><td>'+fmt(q[a])+'</td><td><div class="iq-pair"><span class="iq-bar"><i style="width:'+(p[a]*100)+'%"></i></span><b>'+iqProb(p[a])+'</b></div></td></tr>';
