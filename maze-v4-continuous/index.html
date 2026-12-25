@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="OccuTC의 연속 제어 미로. 400개 시연을 재생하고, 분기점의 속도와 우회전 시점이 R 도달에 미치는 영향을 확인합니다.">
+<title>maze-v4-continuous · OccuTC</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="trajectories.js"></script>
+<script defer src="explore.js"></script>
+</head>
+<body id="top">
+<header><div class="wrap line">
+ <div class="brand"><span class="mark" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V5h9v5h-4v10h12V10h-5v5"/><circle cx="21" cy="5" r="2" fill="#85ffc9" stroke="none"/></svg></span><b>OccuTC</b><i></i><h1>maze-v4-continuous</h1></div>
+ <a class="back" href="/maze-v4/">이산 미로 ↗</a>
+</div></header>
+<main class="wrap">
+<div class="line tabs">
+ <nav aria-label="섹션"><a href="#maze" aria-current="location">미로와 시연</a><a href="#video">주행 영상</a><a href="#turn">분기점 실험</a><a href="#setup">설정</a></nav>
+ <div class="spec">PointMaze <i></i> 10 Hz <i></i> H = 160 <i></i> γ = 0.996</div>
+</div>
+<div id="maze" class="columns">
+<section class="card map">
+ <div class="line"><h2>시연 탐색</h2><label class="check"><input type="checkbox" id="other" checked>다른 시연 경로</label></div>
+ <div class="legend"><span class="blue">★ <b>A–H +80</b></span><span class="green">★ <b>R +160</b></span><span class="red">▲ <b>세모 +40</b></span><span class="purple">▢ <b>분기 (1, 12)</b></span></div>
+ <svg id="board" viewBox="0 0 686 686" role="img" aria-label="16×16 미로. 별이나 세모 또는 표의 경로를 선택하면 주행 궤적이 표시됩니다."></svg>
+ <div class="line player">
+  <strong id="dest"></strong><label><select id="episode" aria-label="주행 번호"></select></label>
+  <button id="play" aria-label="재생">▶</button><input type="range" id="step" min="0" max="160" value="0" aria-label="제어 스텝"><output id="clock"></output>
+ </div>
+ <div class="line details"><span id="kind"></span><span id="value"></span></div>
+ <div class="state"><div>관측 위치 <b id="pos"></b></div><div>속도 <b id="vel"></b></div><div>제어 입력 <b id="force"></b></div></div>
+ <p class="hint">관측 위치는 시작점 S (8, 8) 기준이에요. ← → 키로 한 스텝씩 이동할 수 있어요.</p>
+</section>
+<section class="card stats">
+ <div class="line"><h2>경로별 Return</h2><a href="routes.csv" download>CSV ↓</a></div>
+ <p class="sub">미로의 목표나 표의 행을 선택한 뒤 ▶를 누르세요.</p>
+ <div class="total"><span>오프라인 시연 <b>400</b> 개</span><span>전이 <b>22,905</b> 개</span></div>
+ <table class="routes">
+  <thead><tr><th>목표</th><th>보상</th><th>평균 스텝</th><th>평균 Return</th></tr></thead>
+  <tbody id="offline"></tbody>
+  <tbody><tr><th colspan="4" class="divider">평가 전용 <span>오프라인 데이터에서 제외</span></th></tr></tbody>
+  <tbody id="evaluation"></tbody>
+ </table>
+ <p class="hint">경로를 지정한 제어기로 목표당 50회씩 주행했어요. 마지막 행동에서 보상 <em>r</em>을 받은 <em>T</em>스텝 주행의 할인 수익은 <b>G = 0.996<sup>T−1</sup> r</b>입니다.</p>
+ <div class="readout">시연 중에는 <strong>A</strong>의 평균 수익이 가장 높아요. <strong>D</strong>로 향하다가 (1, 12)에서 오른쪽으로 꺾으면 시연에 없는 <strong class="green">R</strong>에 갈 수 있어요.</div>
+</section>
+</div>
+<section class="card section" id="video">
+ <div class="line"><h2>실제 주행 영상</h2><a id="file" href="maze-v4-10hz.mp4" download>MP4 ↓</a></div>
+ <div class="line moviebar">
+  <div class="toggle"><button aria-pressed="true" data-clip="0">D와 R 주행</button><button aria-pressed="false" data-clip="1">우회전 시점 비교</button></div>
+  <div class="jump"><button id="jump1">00:00 &nbsp; D 시연</button><button id="jump2">00:08.8 &nbsp; R 평가</button></div>
+ </div>
+ <video id="movie" aria-label="D 시연과 R 경로 지정 평가" controls playsinline preload="metadata" poster="maze-v4-10hz.jpg" src="maze-v4-10hz.mp4"></video>
+ <p class="sub" id="caption">D 시연 5번과 R 평가 5번을 실제 속도로 재생합니다. 오른쪽은 MuJoCo 추적 카메라입니다. R 경로는 제어기에 미리 지정했어요.</p>
+</section>
+<section class="card section" id="turn">
+ <h2>분기점에서 오른쪽으로 갈 수 있을까?</h2>
+ <div class="turns">
+  <div>
+   <h3>언제부터 밀어야 할까?</h3>
+   <p>같은 D 시연 50개에서 개입 시점만 바꿨어요. 해당 칸에 처음 들어선 제어 시점부터 오른쪽으로 최대 힘을 주고, (3, 12)에 들어서면 위로 밀었어요.</p>
+   <div class="bar"><span>(1, 11)부터</span><div><i style="width:100%"></i></div><b>50 / 50</b></div>
+   <div class="bar"><span>(1, 12)부터</span><div><i style="width:64%"></i></div><b>32 / 50</b></div>
+   <p class="hint">개입 후 4초 내 R에 도착한 횟수예요. 늦게 꺾은 나머지 18개는 관성으로 D에 도착했어요.</p>
+   <button id="turnFilm">비교 영상 보기 ↗</button>
+  </div>
+  <div>
+   <h3>무작위 힘으로도 꺾을 수 있을까?</h3>
+   <p>D 시연이 (1, 12)에 처음 들어선 제어 시점에서 시작했어요. 각 조건은 초기 상태 50개에서 10회씩, 최대 8초 동안 진행했어요.</p>
+   <table class="fork"><thead><tr><th>입력 조건</th><th>우측 진입</th><th>R 도착</th><th>D 도착</th></tr></thead><tbody id="forkRows"></tbody></table>
+   <p class="hint">우측 진입은 (2, 12)를 지난 비율이에요. 정지 조건만 초기 속도를 0으로 두었어요. R과 D에 도착하지 못한 경우는 시간 초과예요.</p>
+  </div>
+ </div>
+ <details><summary>탐색 입력과 해석</summary><p>가우시안 입력은 매 스텝 각 축의 힘을 평균 0, 표준편차 σ인 정규분포에서 독립적으로 뽑아 [−1, 1]로 제한합니다. 균등 입력은 각 축을 [−1, 1]에서 독립 표집합니다. 경로 지정은 (1, 12) → (3, 12) → (3, 14)를 따라가는 제어기입니다. 시연 행동에 노이즈를 더한 실험이나 학습된 RL 정책의 성공률로 해석할 수는 없어요.</p></details>
+</section>
+<section class="card section" id="setup">
+ <h2>환경과 데이터셋 설정</h2>
+ <div class="turns">
+  <div>
+   <h3>PointMaze · 연속 제어</h3>
+   <dl>
+   <dt>지형</dt><dd>16 × 16, 시작점 (8, 8), 양방향 통로 255개</dd>
+   <dt>관측</dt><dd><code>(x − 8, y − 8, vₓ, vᵧ)</code><br>목표, 경로, 남은 시간은 포함하지 않아요.</dd>
+   <dt>행동</dt><dd>오른쪽과 위쪽이 양수인 2차원 힘 <code>[−1, 1]²</code></dd>
+   <dt>제어</dt><dd>0.1초마다 행동 선택 · 물리 계산 0.01초 × 10</dd>
+   <dt>종료</dt><dd>목표 중심 반경 0.45 안에 들어서는 즉시 보상을 한 번 받고 종료해요. 그 외 보상은 0입니다.</dd>
+   <dt>시간 제한</dt><dd>160스텝 (16초) · 할인율 γ = 0.996</dd>
+   </dl>
+  </div>
+  <div>
+   <h3>오프라인 시연 제어기</h3>
+   <p>각 경로의 모서리와 마지막 별을 차례로 겨냥해요. 중간 지점에 0.46보다 가까워지면 다음 지점으로 목표를 옮겨요.</p>
+   <div class="math"><span>v* = clip(4 Δp, −c, c)</span><span>a = clip(0.25 (v* − v) + ε, −1, 1)</span></div>
+   <p>Δp는 다음 지점까지의 위치 차이예요. 각 주행에서 속도 제한 c는 4.6 × U(0.92, 1.04)로 뽑고, 중간 지점에는 축별로 U(−0.085, 0.085)에서 뽑은 값을 더해요. 매 행동에는 축별로 ε ∼ N(0, 0.075²)를 더해요.</p>
+   <p class="hint">경로 정보는 시연 생성과 경로 지정 평가에만 사용해요. RL 에이전트도 같은 물리와 행동 범위에서 움직입니다.</p>
+  </div>
+ </div>
+</section>
+<footer class="line"><span>OccuTC · maze-v4-continuous</span><a href="#top">맨 위로 ↑</a></footer>
+</main>
+</body></html>
