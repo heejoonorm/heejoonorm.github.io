@@ -199,8 +199,8 @@ function aggregate(target){
 
 function renderTable(){
  const names=shortest?t(["목표","보상","시연 도달","최단 거리","Return"],["Goal","Reward","Arrivals","Steps","Return"]):
-  t(["목표",filter==="timeout"?"시간 초과":"성공",filter==="timeout"?"비율":"성공률","평균 걸음","Return"],
-    ["Goal",filter==="timeout"?"Timeouts":"Hits",filter==="timeout"?"Share":"Rate","Steps","Return"]);
+  t(["목표",filter==="timeout"?"시간 초과":"성공",filter==="timeout"?"비율":"성공률","평균 걸음","평균 Return"],
+    ["Goal",filter==="timeout"?"Timeouts":"Hits",filter==="timeout"?"Share":"Rate","Steps","Mean return"]);
  const header=values=>'<tr>'+values.map(x=>'<th scope="col">'+x+'</th>').join("")+'</tr>';
  let html='<thead>'+header(names)+'</thead><tbody>';
  goals.forEach((g,i)=>{
