@@ -1,131 +1,600 @@
 "use strict";
 (() => {
-  // The two exported tables contain only simple numeric and categorical fields.
-  function parse(text) {
-    const [head, ...lines] = text.trim().split("\n");
-    const fields = head.split(",");
-    return lines.map(line => Object.fromEntries(line.split(",").map((v,i) =>
-      [fields[i], i<3 || !v ? v : Number(v)])));
-  }
-  const data=parse(pretraining.summary), seeds=parse(pretraining.seeds);
-  const sample=data.filter(row=>row.evaluation==="sample"), iql=sample.filter(row=>row.method==="IQL");
-  const actors=["gaussian","flow"], names={gaussian:"Gaussian",flow:"Flow Matching"};
-  const taus=[...new Set(iql.map(r=>r.tau))], betas=[...new Set(iql.map(r=>r.beta))];
-  const title=a=>'<span class="actor-name '+a+'">'+names[a]+'</span>';
-  const rate=v=>(100*v).toFixed(1)+"%";
-  const score=r=>r.Return.toFixed(2)+' <small>± '+r.Return_sd.toFixed(2)+'</small>';
-  const count=r=>Math.round(1000*r.R).toLocaleString("en-US")+" / 1,000";
-  const setting=r=>r.method==="BC"?"BC":"IQL · τ "+r.tau+" · β "+r.beta;
-  const winner=a=>iql.filter(r=>r.actor===a).reduce((x,y)=>x.Return>y.Return?x:y);
-  let method="IQL";
-  for(const [id,options] of [["tau",taus],["beta",betas]]) {
-    for(const v of options) $(id).add(new Option(v,v));
-    $(id).value=winner("gaussian")[id];
-    $(id).onchange=update;
-  }
-  const same=r=>r.method===method && (method==="BC" || (r.tau===+$("tau").value && r.beta===+$("beta").value));
-  function table(head,body) {
-    return '<table><thead><tr>'+head.map(x=>'<th scope="col">'+x+'</th>').join("")+
-      '</tr></thead><tbody>'+body.map(cells=>'<tr>'+cells.map((v,i)=>
-        i?'<td data-label="'+head[i]+'">'+v+'</td>':'<th scope="row">'+v+'</th>').join("")+'</tr>').join("")+'</tbody></table>';
-  }
-  const best=[...actors.map(a=>sample.find(r=>r.method==="BC"&&r.actor===a)),...actors.map(winner)];
-  $("top-policies").innerHTML=table(["학습 조건","Actor","할인 Return","A 도달","A–H 도달","세모","시간 초과","D 분기","R 도달"],
-    best.map((r,i)=>['<a href="#comparison" data-best="'+i+'" aria-label="'+names[r.actor]+' '+setting(r)+' 조건으로 비교">'+setting(r)+' ↓</a>',
-      title(r.actor),score(r),rate(r.A),rate(r.star),rate(r.triangle),rate(r.timeout),rate(r.gate),count(r)]));
-  document.querySelectorAll("[data-best]").forEach(link=>link.onclick=()=>{
-    const r=best[link.dataset.best];
-    method=r.method;
-    if(method==="IQL"){ $("tau").value=r.tau; $("beta").value=r.beta; }
-    update();
-  });
+const data=learning;
+const goals=experiment.rows.map(r=>({name:r.goal,reward:r.reward,id:100*experiment.goals[r.goal][0]+experiment.goals[r.goal][1]}));
+const cells=Array.from({length:256},(_,i)=>100*(1+(i>>4))+1+i%16);
+const centers=cells.filter(s=>!goals.some(g=>g.id===s));
+const actors=["gaussian","flow"], names=["Gaussian","Flow Matching"];
+const iq={cell:411,highlight:false,mode:"actor",tau:1,beta:4,actor:0,velocity:0,iql:200000,bc:100000};
+let en=false, view="maze";
+const all=s=>Array.from(document.querySelectorAll(s));
+const pressed=(el,on)=>el.setAttribute("aria-pressed",String(on));
+const num=x=>x.toLocaleString("en-US");
+const set=(id,value)=>$(id).textContent=value;
+const html=(id,value)=>$(id).innerHTML=value;
+const byQ=()=>iq.mode==="q", moving=()=>iq.mode==="move";
+const key=(a=iq.actor,tau=iq.tau,beta=iq.beta)=> (view==="bc"?"bc":"iql-"+data.taus[tau]+"-"+data.betas[beta])+"-"+actors[a];
+const criticKey=()=>"q-"+data.taus[iq.tau];
+const actorStep=()=>Math.max(0,iq[view]/1000-(view==="bc"?0:100));
+const qStep=()=>Math.min(100,iq.iql/1000);
+const summary=(name,step=actorStep())=>data.series[name][step-data.first];
 
-  function heatmaps(){
-    const field=$("measure").value;
-    const percent=!["Return","steps","Return_sd"].includes(field);
-    const fmt=v=>percent?rate(v).slice(0,-1):v.toFixed(2);
-    const metric=$("measure").selectedOptions[0].text+(percent?" (%)":"");
-    const values=iql.map(r=>r[field]), min=Math.min(...values), max=Math.max(...values);
-    $("heat-pair").innerHTML=actors.map(a=>{
-      const rows=taus.map(t=>[t,...betas.map(b=>{
-        const v=iql.find(r=>r.actor===a && r.tau===t && r.beta===b)[field];
-        const f=(v-min)/(max-min);
-        return '<button type="button" data-t="'+t+'" data-b="'+b+'" style="--shade:'+f+';color:'+
-          (f>.62?"#fff":"#142942")+'" aria-label="'+names[a]+' τ '+t+' β '+b+' '+metric+' '+fmt(v)+'">'+fmt(v)+'</button>';
-      })]);
-      return '<div><h3>'+title(a)+'</h3>'+table(["τ \\ β",...betas],rows)+'</div>';
+const t=(ko,english)=>en?english:ko;
+const fmt=x=>x.toFixed(2);
+const percent=p=>p===0?"0%":Math.abs(p-1)<1e-12?"100%":p<.0001?"<0.01%":p>.99995?">99.99%":(p*100).toFixed(2)+"%";
+const arrows=["↑","→","↓","←"], offsets=[1,100,-1,-100];
+// Coordinates are encoded as 100*x+y, with y increasing upward.
+const passages=new Set(data.edges.flatMap(([a,b])=>[a*2000+b,b*2000+a]));
+const canMove=(a,b)=>passages.has(a*2000+b);
+const branches={1112:"A/B",411:"C/D",504:"E/F",1205:"G/H"};
+const marks={808:"S",get 112(){return t("D 분기","D fork")}};
+const coords=id=>"("+Math.floor(id/100)+", "+id%100+")";
+const title=i=>goals[i].name.length===1?goals[i].name:t({UN:"북쪽",UE:"동쪽",US:"남쪽",UW:"서쪽"},{UN:"North",UE:"East",US:"South",UW:"West"})[goals[i].name];
+const symbols={map:'<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
+training:'<path d="M3 19h18M4 15l5-6 4 3 7-8m-5 0h5v5"/>',
+weight:'<path d="M3 18h18M6 13V9m6 4V4m6 9v-2" stroke-width="3"/>',
+compare:'<path d="M5 19v-9m7 9V4m7 15v-6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.4"/>',
+play:'<path d="M6 4l13 8-13 8z" fill="currentColor" stroke="none"/>',pause:'<path d="M9 5v14m6-14v14" stroke-width="4"/>',
+move:'<path d="M12 21V3m-4 4 4-4 4 4M3 12h18m-4-4 4 4-4 4M7 8l-4 4 4 4m1 5 4 4 4-4"/>'};
+const icon=k=>'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+symbols[k]+'</svg>';
+const shape=r=>r===40?"M0-14 15 12H-15Z":"M0-17 5-5 18-5 8 3 11 16 0 9-11 16-8 3-18-5-5-5Z";
+const badge=r=>'<svg class="icon" aria-hidden="true" viewBox="-20 -20 40 40"><path d="'+shape(r)+'" fill="var(--r'+r+')"/></svg>';
+const X=s=>45+(Math.floor(s/100)-1)*33, Y=s=>30+(16-s%100)*33;
+const point=s=>X(s)+","+Y(s);
+const isGoal=s=>goals.findIndex(g=>g.id===s);
+const label=s=>((isGoal(s)>=0?title(isGoal(s)):branches[s]||marks[s]||"")+" "+coords(s)).trim();
+const mapText=(x,y,str,size,color,weight=500,align="middle")=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+align+'" dominant-baseline="central" fill="'+color+'" font-weight="'+weight+'">'+str+'</text>';
+function mazeBase(current){
+ const pieces=[],symbols=[],walls=[];
+ for(let i=1;i<=16;i++){
+   pieces.push(mapText(14,Y(100+i),i,12.8,"#62748a"),mapText(X(i*100+1),562,i,12.8,"#62748a"));
+ }
+ for(const s of cells){
+    const x=X(s),y=Y(s),g=isGoal(s),r=g<0?0:goals[g].reward;
+    const junction=branches[s]||s===112;
+    const fill=s===808?"#d6e8ff":r===80?"#f1f6ff":r===160?"#e3f8ee":r===40?"#fff0f1":"#fff";
+    const events=t("칸 정보","Inspect");
+    const attrs=' data-id="'+s+'" aria-label="'+events+' '+label(s)+(r?", +"+r:"")+'"';
+    const stroke=junction?"#598bea":"none";
+    pieces.push('<g class="tile'+(s===current?' current':'')+'" role="button"'+attrs+'><rect x="'+(x-16.5)+'" y="'+(y-16.5)+'" width="33.05" height="33.05" fill="'+fill+'"/>'+(stroke==="none"?'':'<rect x="'+(x-13.2)+'" y="'+(y-13.2)+'" width="26.4" height="26.4" rx="4" fill="none" stroke="'+stroke+'" stroke-width="'+1.2+'"/>')+'</g>');
+    const l=x-16.5,b=y+16.5;
+    if(s<200)walls.push('M'+l+' '+b+'v-33');
+    if(s%100===16)walls.push('M'+l+' '+(b-33)+'h33');
+    if(!canMove(s,s+100))walls.push('M'+(l+33)+' '+b+'v-33');
+    if(!canMove(s,s-1))walls.push('M'+l+' '+b+'h33');
+    if(g>=0){
+       symbols.push('<path transform="translate('+x+' '+y+') scale(.86)" d="'+shape(r)+'" fill="var(--r'+r+')" stroke="white" stroke-width="1.25" stroke-linejoin="round"/>');
+       if(r!==40)symbols.push(mapText(x,y+1,goals[g].name,11.5,"white",750));
+    }
+ }
+ pieces.push('<path class="walls" d="'+walls.join("")+'" fill="none" stroke="#263b50" stroke-linecap="round" stroke-width="3.45" pointer-events="none"/>');
+ return {pieces:pieces.join(""),symbols:symbols.join("")};
+}
+const iqGreen=[[205,235,199],[119,197,116],[36,140,71],[0,70,36]];
+const iqPurple=[[231,222,251],[187,156,236],[150,104,211],[93,45,159]];
+function iqArrowColor(value,byQ){
+ const colors=byQ?iqPurple:moving()?[[204,227,253],[119,173,248],[52,111,209],[10,56,134]]:iqGreen;
+ const t=3*Math.max(0,Math.min(1,byQ?(value-60)/20:value));
+ const i=Math.min(2,Math.floor(t));
+ const rgb=colors[i].map((c,k)=>Math.round(c+(t-i)*(colors[i+1][k]-c)));
+ return "rgb("+rgb.join(",")+")";
+}
+function iqLayout(){
+ const board=$("iqBoard"),svg=board.querySelector("svg"),focus=$("iqFocus");
+ if(!iq.highlight){
+  svg.setAttribute("viewBox","0 0 570 592");
+  return;
+ }
+ const w=board.clientWidth,h=board.clientHeight;
+ if(!w||!h)return;
+ const x=X(iq.cell),y=Y(iq.cell);
+ const rx=focus.offsetWidth/2+8,ry=focus.offsetHeight/2+8;
+ const k=Math.min(w/570,h/592,(w-rx)/Math.max(x,570-x),(h-ry)/Math.max(y,592-y));
+ const cx=Math.max(rx,Math.min(w-rx,w/2+(x-285)*k));
+ const cy=Math.max(ry,Math.min(h-ry,h/2+(y-296)*k));
+ svg.setAttribute("viewBox",[x-cx/k,y-cy/k,w/k,h/k].join(" "));
+ focus.style.left=cx+"px";
+ focus.style.top=cy+"px";
+}
+
+
+// The page also works from a local file URL. Load only the selected run and tau.
+const cache=new Map(), pending=new Map();
+window.receiveMaze=async (id,b64)=>{
+ const {resolve,reject}=pending.get(id);
+ try {
+  const bytes=Uint8Array.from(atob(b64),x=>x.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const buffer=await new Response(stream).arrayBuffer();
+  const n=101-data.first;
+  let asset;
+  if(id.startsWith("q-")){
+   asset=new Float32Array(buffer);
+   if(asset.length!==101*5*243*5)throw Error(id);
+  }else if(id.startsWith("paths-")){
+   asset=new Int16Array(buffer);
+   if(asset.length!==n*30*321)throw Error(id);
+  }else{
+   const size=101*5*243*4;
+   asset={pi:new Uint16Array(buffer,0,size),moves:new Uint16Array(buffer,2*size)};
+   if(asset.moves.length!==n*256*5)throw Error(id);
+  }
+  cache.set(id,asset);
+  resolve();
+ }catch(e){reject(e)}
+};
+function need(id){
+ if(cache.has(id))return Promise.resolve();
+ if(pending.has(id))return pending.get(id).promise;
+ const script=document.createElement("script");
+ script.src="timeline/"+id+".js";
+ const promise=new Promise((resolve,reject)=>{
+  pending.set(id,{resolve,reject});
+  script.onerror=()=>reject(Error(script.src));
+ }).finally(()=>{pending.delete(id);script.remove()});
+ pending.get(id).promise=promise;
+ document.head.append(script);
+ return promise;
+}
+function samplePaths(){
+ const xy=cache.get("paths-"+key());
+ let paths="";
+ for(let i=0;i<30;i++){
+  const offset=((actorStep()-data.first)*30+i)*321;
+  const coords=[];
+  for(let j=0;j<xy[offset];j++){
+   const k=offset+1+2*j;
+   coords.push((X(808)+.33*xy[k]).toFixed(2)+","+(Y(808)-.33*xy[k+1]).toFixed(2));
+  }
+  paths+='<polyline points="'+coords.join(" ")+'" fill="none" stroke="#df6808" stroke-width="1.45" opacity=".53"/>';
+ }
+ return paths;
+}
+
+// Force directions and first exits have different denominators.
+// Every goal occupies a cell, but no policy is queried at a goal center.
+function readCells(){
+ const {pi,moves}=cache.get(key());
+ const critic=view==="iql"?cache.get(criticKey()):null;
+ const time=actorStep(),out=new Map();
+ centers.forEach((id,i)=>{
+  const j=((time*5+iq.velocity)*243+i)*4;
+  const k=((qStep()*5+iq.velocity)*243+i)*5;
+  const z=((time-data.first)*256+cells.indexOf(id))*5;
+  const p=Array.from(pi.subarray(j,j+4),v=>v/5120);
+  const count=Array.from(moves.subarray(z,z+5));
+  const visits=count.reduce((a,b)=>a+b,0);
+  const exit=count.slice(0,4).map(x=>visits?x/visits:null);
+  const q=critic?Array.from(critic.subarray(k,k+4)):null;
+  const row=byQ()?q:moving()?exit:p;
+  const max=Math.max(...row);
+  const best=moving()&&!max?-1:row.indexOf(max);
+  const shown=row.map(x=>x!==null&&x>=(byQ()?max-1:.1));
+  out.set(id,{p,count,visits,exit,q,v:critic?.[k+4],row,best,shown});
+ });
+ return out;
+}
+
+function glyph(id,d,stats){
+ return d.row.map((value,a)=>{
+  if(!d.shown[a])return "";
+  const dest=id+offsets[a],wall=!canMove(id,dest);
+  const opposing=!wall&&stats.get(dest)?.shown[(a+2)%4];
+  const tip=33*(wall ? .381 : opposing ? .454 : .5),base=.407*tip,half=.193*33*(wall ? .84 : 1);
+  const color=iqArrowColor(value,byQ());
+  return '<g data-action="'+a+'" transform="rotate('+(a*90-90)+')">'+
+   '<path d="M0 0H'+(base+.4)+'" stroke="'+color+'" stroke-width="1.551"/>'+
+   '<path d="M'+tip+' 0L'+base+' '+(-half)+'V'+half+'Z" fill="'+color+'"/></g>';
+ }).join("");
+}
+const probability=p=>p===null?"—":percent(p);
+let baseKey="";
+function drawBoard(stats){
+ const board=$("iqBoard"),svg=board.querySelector("svg"),focus=$("iqFocus"),s=iq.cell;
+ const d=stats.get(s);
+ $("iqPanels").classList.toggle("q-arrows",byQ());
+ $("iqPanels").classList.toggle("moving",moving());
+ pressed($("iqActorArrows"),iq.mode==="actor");
+ pressed($("iqMoves"),moving());
+ pressed($("iqQArrows"),byQ());
+ // Keep the 256 wall and cell elements in place when scrubbing.
+ if(baseKey!==s+"-"+en){
+  const {pieces,symbols}=mazeBase(s);
+  svg.innerHTML=pieces+'<g class="sample">'+symbols+'<g id="arrows"></g><g id="policyPaths"></g></g>';
+  baseKey=s+"-"+en;
+ }
+ html("arrows",centers.map(id=>{
+  const cell=stats.get(id);
+  return '<g class="iq-arrow" data-source="'+id+'" data-mode="'+cell.best+'" transform="translate('+point(id)+')">'+glyph(id,cell,stats)+'</g>';
+ }).join(""));
+ html("policyPaths",$("trace").checked?samplePaths():"");
+ svg.setAttribute("aria-label",t("상태별 정책 · 선택한 칸 ","Policy by state · selected cell ")+label(s));
+ board.classList.toggle("spotlight",iq.highlight);
+ focus.hidden=!iq.highlight;
+ focus.classList.toggle("terminal",!d);
+ if(iq.highlight){
+  if(!d){
+   const r=goals[isGoal(s)].reward;
+   focus.innerHTML=badge(r)+"<strong>+"+r+"</strong>";
+  }else{
+   focus.innerHTML='<div class="iq-center"><svg viewBox="-16.5 -16.5 33 33">'+glyph(s,d,stats)+'</svg></div>'+
+    d.p.map((p,a)=>{
+     const top=moving()?(d.visits?d.count[a]+" / "+d.visits:t("미방문","No visits")):d.q?"Q "+fmt(d.q[a]):arrows[a];
+     return '<div class="iq-action'+(a===d.best?' best':'')+'" data-dir="'+a+'"><strong>'+top+'</strong><span>'+probability(moving()?d.exit[a]:p)+'</span></div>';
     }).join("");
-    $("scale").innerHTML=metric+' &nbsp; '+fmt(min)+' <i></i> '+fmt(max);
-    $("heat-pair").querySelectorAll("button").forEach(b=>b.onclick=()=>{
-      method="IQL"; $("tau").value=b.dataset.t; $("beta").value=b.dataset.b;
-      update();
-    });
-    highlight();
   }
-  function highlight(){
-    $("heat-pair").querySelectorAll("button").forEach(b=>{
-      const active=method==="IQL" && b.dataset.t===$("tau").value && b.dataset.b===$("beta").value;
-      b.setAttribute("aria-pressed", active);
-    });
+ }
+ iqLayout();
+ const hint=view==="iql"&&iq.iql<100000&&!byQ()?t("지금은 Q·V만 학습해요. ‘Q값’을 누르면 학습 중인 값이 보여요.",
+   "Only Q and V are updating. Select Q value to inspect their progress."):byQ()?t("가장 높은 Q와 차이가 1 이내인 단위 힘을 표시해요. Q가 클수록 진해져요.",
+                      "Purple shows unit forces within 1 of the highest Q. Darker means higher Q."):
+  moving()?t("방문한 주행 중 10% 이상이 처음 빠져나간 방향이에요. 방문이 없으면 빈칸이에요.",
+             "Blue arrows show first exits taken by at least 10% of visitors. Unvisited cells are blank."):
+  t("Actor가 10% 이상 선택한 힘의 방향이에요. 확률이 높을수록 초록색이 진해져요.",
+    "Green arrows show force directions sampled at least 10% of the time. Darker means more likely.");
+ set("iqMapNote",(iq.highlight?t("Esc 또는 같은 칸을 누르면 전체 미로로 돌아가요.","Press Esc or select the same cell to return."):hint)+"\n"+
+    t("← → 키로 학습 시점을 바꿀 수 있어요.","Use ← and → to step through updates."));
+}
+function head(cols){
+ return "<thead><tr>"+cols.map(h=>"<th>"+h+"</th>").join("")+"</tr></thead>";
+}
+function inspect(stats){
+ const d=stats.get(iq.cell);
+ const m=summary(key());
+ set("iqLocation",label(iq.cell));
+ const metrics=[["Return",fmt(m[0])],["A +80",percent(m[2])],[t("D 분기 방문","D junction"),percent(m[3])]];
+ html("iqMetrics",metrics.map(([name,value])=>"<div><dt>"+name+"</dt><dd>"+value+"</dd></div>").join(""));
+ $("visitDetails").hidden=!d;
+ if(!d){
+  const goal=goals[isGoal(iq.cell)];
+  set("iqCount",t("목표 중심","Goal center"));
+  html("iqInfo",'<div class="iq-terminal">'+badge(goal.reward)+'<strong>'+title(isGoal(iq.cell))+' +'+goal.reward+'</strong><p>'+
+       t("중심 반경 0.45 안에 들어서면 보상을 받고 종료합니다.","The episode ends within 0.45 of the center.")+'</p></div>');
+ }else{
+  const forces=data.visits[cells.indexOf(iq.cell)];
+  const demos=forces.reduce((n,v)=>n+v,0);
+  set("iqCount",t("시연 "+num(demos)+"스텝",num(demos)+" demo steps"));
+  const labels=t(["위","오른쪽","아래","왼쪽"],["Up","Right","Down","Left"]);
+  const cols=[t("방향","Direction"),t("인접 칸","Neighbor")];
+  if(d.q)cols.push("Q(s, a)");
+  cols.push(moving()?t("첫 이동","First exit"):t("Actor 확률","Actor prob."));
+  const body=arrows.map((arrow,a)=>{
+   const dest=iq.cell+offsets[a],wall=!canMove(iq.cell,dest);
+   const prob=moving()?d.exit[a]:d.p[a];
+   return '<tr data-action="'+a+'" class="'+(d.best===a?"supported":"")+'"><td><span>'+arrow+'</span> '+labels[a]+'</td><td>'+
+     (wall?t("벽","Wall"):coords(dest))+'</td>'+(d.q?'<td>'+fmt(d.q[a])+'</td>':'')+
+     '<td><div class="iq-pair"><span class="iq-bar"><i style="width:'+(prob*100)+'%"></i></span><b>'+probability(prob)+'</b></div></td></tr>';
+  }).join("");
+  const values=moving()?d.count:forces;
+  const demoText=t("시연의 힘","Demo forces");
+  const countsText=t("첫 이동","First exits");
+  const detail=(moving()?countsText:demoText)+"　"+arrows.map((a,i)=>a+" "+num(values[i])).join("　");
+  const visitsText=moving()?t("방문 "+num(d.visits)+"회 · 기타 "+d.count[4]+"회",num(d.visits)+" visits · "+d.count[4]+" other"):
+                        t("평가 주행 중 방문 ","Visits in evaluation ")+num(d.visits)+" / 1,000";
+  set("visitDetails",visitsText);
+  html("iqInfo","<table>"+head(cols)+"<tbody>"+body+'</tbody></table><div class="iq-state">'+
+      (d.q?'<strong>V(s)　'+fmt(d.v)+'</strong>':'')+'<span>'+detail+'</span></div>');
+ }
+ const note=moving()?t("각 주행에서 이 칸을 처음 벗어난 방향을 0.1초 간격으로 집계했어요. 대각선 이동과 미이탈은 기타에 포함해요.",
+  "First exits use 0.1 s observations. Diagonal exits and no recorded exit count as other."):
+  t("칸 중심에서 힘을 2,560번 뽑아 절댓값이 큰 축으로 분류했어요. 두 축이 같으면 절반씩 나눠요. 관성 때문에 이동 방향은 달라질 수 있어요.",
+  "At each center, 2,560 clipped forces vote along their larger absolute component. Ties split evenly. Momentum can change the direction of travel.");
+ set("iqNote",note+(d?.q?t(" Q는 각 방향으로 단위 힘을 준 값이에요."," Q uses a unit force in each direction."):"")+
+     t(" 아래는 S에서 출발한 1,000회 평가예요."," Below are 1,000 episodes from S."));
+}
+
+const colors=["#2959bf","#b35516"];
+const measureNames=()=>["Return","Return SD","A +80",t("D 분기 방문","D junction"),t("R 통로 진입","East exit"),"R +160",t("세모 +40","Triangle +40"),t("시간 초과","Timeout"),"A–H +80",t("평균 스텝","Mean steps"),..."BCDEFGH"];
+function chart(field){
+ const series=actors.map((_,a)=>data.series[key(a)].map(row=>row[field]));
+ const factor=field===0?1:100;
+ const ymax=field===0?Math.max(70,Math.ceil(Math.max(...series.flat())/10)*10):field===2?100:
+     Math.max(10,Math.ceil(10*Math.max(...series.flat()))*10);
+ const x=i=>36+278*i/100,y=v=>150-108*factor*v/ymax;
+ const ticks=[0,.5,1].map(p=>'<path stroke="#e1e8f0" d="M36 '+(150-p*108)+'h278"/>'+
+    mapText(31,150-p*108,p*ymax+(field?"%":""),11,"#64768d",500,"end")+
+    mapText(x(p*100),164,["0","50k","100k"][2*p],11,"#64768d")).join("");
+ const lines=series.map((values,a)=>'<polyline fill="none" stroke-width="1.9" stroke-linejoin="round" stroke="'+colors[a]+
+    '" points="'+values.map((v,i)=>x(i+data.first)+","+y(v).toFixed(2)).join(" ")+'"/>').join("");
+ return '<svg viewBox="0 0 336 175" data-field="'+field+'" data-max="'+ymax+'" role="img" aria-label="'+measureNames()[field]+'">'+
+    mapText(5,16,measureNames()[field],13,"#203e79",650,"start")+ticks+lines+'<g class="cursor"></g></svg>';
+}
+function showCurves(){
+ html("curves",[0,2,3].map(chart).join(""));
+ const seek=e=>{
+  const svg=e.target.closest("svg");
+  if(!svg)return;
+  const box=svg.getBoundingClientRect();
+  const tick=Math.round(((e.clientX-box.left)*336/box.width-36)*100/278);
+  seekStep((view==="bc"?0:100000)+1000*Math.max(data.first,Math.min(100,tick)));
+ };
+ $("curves").onpointerdown=e=>{e.target.closest("svg")?.setPointerCapture(e.pointerId);seek(e)};
+ $("curves").onpointermove=e=>{if(e.buttons===1)seek(e)};
+}
+function cursors(){
+ all("#curves svg").forEach(svg=>{
+  const k=+svg.dataset.field, x=36+278*actorStep()/100;
+  svg.querySelector(".cursor").innerHTML='<path stroke="#5c6b82" stroke-dasharray="3,3" d="M'+x+' 31V150"/>'+
+   actors.map((_,a)=>{
+    const v=summary(key(a))[k], y=150-108*v*(k?100:1)/svg.dataset.max;
+    return '<circle r="3.6" fill="'+colors[a]+'" stroke="white" cx="'+x+'" cy="'+y+'"/>'+
+        mapText(246+80*a,16,k?percent(v):fmt(v),13,colors[a],650,"end");
+   }).join("");
+ });
+}
+function compareTable(id,choices,which){
+ const k=iq[which];
+ const labels=measureNames();
+ const rows=choices.map((name,i)=>{
+  const m=summary(which==="beta"?key(iq.actor,iq.tau,i):key(i));
+  return '<tr data-set="'+i+'" class="'+(k===i?'chosen':'')+'"><td><button aria-pressed="'+(k===i)+'">'+name+'</button></td>'+
+    '<td>'+fmt(m[0])+' ± '+fmt(m[1])+'</td><td>'+percent(m[2])+'</td><td>'+percent(m[3])+'</td><td>'+percent(m[5])+'</td></tr>';
+ }).join("");
+ html(id,head([which==="beta"?"β":"Actor","Return ± SD",labels[2],labels[3],"R"])+
+    "<tbody>"+rows+"</tbody>");
+ $(id).onclick=e=>{
+  const row=e.target.closest("[data-set]");
+  if(row)choose(which,+row.dataset.set);
+ };
+}
+function sweep(){
+ const k=+$("measure").value;
+ const vals=Object.entries(data.series).filter(([id])=>id.startsWith("iql")).map(([,m])=>m[actorStep()-data.first][k]);
+ const hi=Math.max(...vals),lo=Math.min(...vals);
+ html("grid",actors.map((_,a)=>{
+  const rows=data.taus.map((tau,i)=>"<tr><th>"+tau+"</th>"+data.betas.map((beta,j)=>{
+   const v=summary(key(a,i,j))[k], tone=hi===lo?0:(v-lo)/(hi-lo);
+   const selected=iq.actor===a&&iq.tau===i&&iq.beta===j;
+   const color="rgba("+(a?"214,112,25,":"44,96,210,")+(.04+.38*tone)+")";
+   const label=[names[a],"τ "+tau,"β "+beta].join(" · ");
+   const value=k<2||k===9?fmt(v):(100*v).toFixed(1)+"%";
+   return '<td><button style="background:'+color+'" aria-label="'+label+' · '+value+'" data-cell="'+[a,i,j].join(",")+'" aria-pressed="'+selected+'">'+value+'</button></td>';
+  }).join("")+"</tr>").join("");
+  return "<div><h3>"+names[a]+"</h3><table>"+head(["τ / β",...data.betas.map(Number)])+"<tbody>"+rows+"</tbody></table></div>";
+ }).join(""));
+}
+function tablesAtStep(){
+ const stage="Actor "+num(1000*actorStep());
+ set("iqActorSetting",stage);
+ compareTable("iqActorTable",names,"actor");
+ if(view==="iql"){
+  set("iqBetaSetting","τ = "+data.taus[iq.tau]+" · "+names[iq.actor]);
+  compareTable("iqBetaTable",data.betas.map(Number),"beta");
+  sweep();
+ }
+ cursors();
+}
+function oldResults(){
+ const cols=[t("실행","Run"),"Actor","Return ± SD","A",t("D 분기","D fork"),"R"];
+ html("oldTable",head(cols)+"<tbody>"+actors.map((_,a)=>{
+  const id=key(a);
+  const m=summary(id,100);
+  return [data.original[id],[m[0],m[1],m[2],m[3],m[5]]].map(([r,sd,A,G,R],i)=>
+   "<tr><td>"+(i?t("재학습","New"):t("첫 학습","Original"))+"</td><td>"+names[a]+"</td><td>"+fmt(r)+" ± "+fmt(sd)+
+   "</td><td>"+percent(A)+"</td><td>"+percent(G)+"</td><td>"+percent(R)+"</td></tr>").join("");
+ }).join("")+"</tbody>");
+}
+
+function description(){
+ const bc=view==="bc", gaussian=iq.actor===0;
+ const setting=bc?"BC":"τ = "+data.taus[iq.tau]+"　β = "+Number(data.betas[iq.beta]);
+ set("iqlCoef",names[iq.actor]+"　"+setting);
+ all(".iql-only").forEach(el=>el.hidden=bc);
+ all(".gaussian-only").forEach(el=>el.hidden=!gaussian);
+ set("lossTitle",names[iq.actor]+(bc?" · BC":" · IQL"));
+ set("lossDetails",gaussian?
+  t("두 축의 평균은 상태에 따라 달라지고 표준편차는 축마다 하나씩 학습해요. 시연 행동의 음의 로그우도를 최소화해요. 표집한 힘은 축마다 [−1, 1]로 제한해요.",
+    "The Gaussian learns a state-dependent mean and one standard deviation per axis. Training minimizes negative log likelihood. Sampled forces are clipped to [−1, 1]."):
+  t("가우시안 잡음 z와 시연 행동 a를 직선으로 잇고 그 경로의 속도 a − z를 학습해요. 평가할 때는 Euler 10스텝 후 두 축을 [−1, 1]로 제한해요.",
+    "Interpolate linearly from Gaussian noise z to demonstrated action a and regress the velocity a − z. Evaluation takes ten Euler steps and clips both axes to [−1, 1]."));
+ $("gaussianLoss").hidden=!gaussian;
+ $("flowLoss").hidden=gaussian;
+ set("lossFoot",bc?t("BC는 w = 1로 두고 시연 전이를 균등하게 뽑아 초기 Actor부터 100,000회 학습합니다.",
+                     "BC sets w = 1 and trains the actor from initialization for 100,000 updates on uniformly sampled transitions."):
+                  t("w = ωβ로 두고 같은 τ와 시드의 모든 β 및 Actor가 100,000회 학습한 Q·V를 공유합니다. 이후 100,000회 동안 고정한 가중치로 Actor만 학습합니다.",
+                    "With w = ωβ, all β and actor types for a given τ and seed share the same Q and V after 100,000 updates. Training then uses fixed weights for 100,000 actor updates."));
+ const settings=[
+  [t("오프라인 시연","Demonstrations"),t("A–H 각 50개 · 전이 22,905개","50 per goal A–H · 22,905 transitions")],
+  [t("신경망","Network"),"256 × 256 · LayerNorm · ReLU"],
+  [t("최적화","Optimizer"),"Adam · 0.0003 · batch 64"],
+  [t("관측","Observations"),t("위치와 속도 4개 성분 표준화","Standardized position and velocity")],
+  [t("고정 정책 평가","Fixed policy"),t("시드 0–9 · 시드당 100회","Seeds 0–9 · 100 episodes each")],
+  [t("할인 수익","Discounted return"),t("0.996ᵀ⁻¹ × 종료 보상 · 시간 초과 0","0.996ᵀ⁻¹ × terminal reward · 0 on timeout")]
+ ];
+ html("iqExperiment",settings.map(([label,v])=>"<div><dt>"+label+"</dt><dd>"+v+"</dd></div>").join(""));
+ set("iqSource",t("중간 모델을 저장하기 위해 같은 설정으로 다시 학습했습니다. 슬라이더는 재학습 모델만 사용합니다. 정지 또는 초당 4칸의 속도에서 칸별로 시드당 힘을 256번 표집합니다. ",
+  "The slider uses only the new run saved every 1,000 updates. Each cell uses 256 force samples per seed at rest or at 4 cells/s. ")+
+  (bc?"":t("Q는 각 시드의 타깃 Q 두 개 중 작은 값을 시드 평균한 추정치입니다. 시연이 드문 곳에서는 불확실합니다. ",
+           "Q averages the smaller of the two target Q values over seeds. Estimates can be unreliable off the demonstrations. "))+
+  t("첫 이동은 10 Hz로 읽은 칸의 변화를, D 분기 방문은 100 Hz로 (1, 12)에 진입한 주행을 셉니다. 궤적은 시드 0의 첫 30회에서 행동 직전 위치를 연결했습니다.",
+    "First exits use cells at 10 Hz, while D junction visits use (1, 12) at 100 Hz. Paths connect pre-action positions in the first 30 episodes of seed 0."));
+ set("previousLabel",t("첫 학습과 재학습의 최종 결과 비교","Original and new final results")+" · "+setting);
+ set("previousNote",t("첫 학습은 최종 모델만 저장했습니다. 같은 시드와 배치 순서로 다시 학습했지만 Q·V 가중치에 차이가 있어 두 실행을 구분했습니다. 아래 두 CSV는 첫 학습 기록입니다.",
+  "Only the final models were saved originally. The new Q and V differed despite matching seeds and batch order. The two CSVs below refer to the original run."));
+ oldResults();
+}
+function textLabels(){
+ const bc=view==="bc";
+ set("iqMapTitle",t("상태별 정책","Policy by state"));
+ set("iqArrowLabel",t("화살표 기준","Arrows"));
+ set("iqActorArrows",t("Actor 확률","Actor"));
+ set("iqMoves",t("실제 이동","Exits"));
+ set("iqQArrows",t("Q값","Q value"));
+ set("iqTimeLabel",t("오프라인 업데이트","Offline updates"));
+ set("velLabel",t("칸 중심 속도","Probe velocity"));
+ set("traceLabel",t("주행 궤적 30개","30 paths"));
+ html("velocity",[t("정지","At rest"),...arrows.map(a=>a+" 4 "+t("칸/초","cells/s"))].map((v,i)=>'<option value="'+i+'">'+v+'</option>').join(""));
+ $("velocity").value=iq.velocity;
+ html("iqLegend",[40,80,160].map(r=>'<span>'+badge(r)+'+'+r+'</span>').join(""));
+ set("iqBetaTitle",t("β별 평가","Evaluation by β"));
+ set("iqActorTitle",t("Actor별 평가","Evaluation by actor"));
+ set("gridTitle",t("τ와 β에 따른 평가","Evaluation by τ and β"));
+ set("curveTitle",t("Actor 업데이트별 평가","Evaluation by actor update"));
+ html("curveLegend",names.map((name,a)=>'<span><i style="background:'+colors[a]+'"></i>'+name+'</span>').join(""));
+ set("curveNote",t("가로축은 Actor 업데이트 횟수예요. 그래프를 누르면 해당 시점으로 이동해요. Return은 0.996ᵀ⁻¹ × 종료 보상입니다.",
+   "Select an actor update on a chart to inspect its checkpoint. Return is 0.996ᵀ⁻¹ × terminal reward."));
+ set("resultNote",t("±는 시드 간 표본 표준편차예요. 표에서 행을 선택하면 같은 학습 시점의 정책을 볼 수 있어요.",
+   "± is the sample SD across seeds. Select a row to inspect the same update."));
+ const measure=$("measure").selectedIndex;
+ html("measure",measureNames().map((s,i)=>'<option value="'+i+'">'+s+'</option>').join(""));
+ $("measure").selectedIndex=Math.max(0,measure);
+ $("measure").setAttribute("aria-label",t("지표","Metric"));
+ set("iqExpTitle",t("실험 설정","Experiment settings"));
+ set("csvLink",t("학습 시점별 CSV ↓","Update CSV ↓"));
+ set("oldSummary",t("설정별 CSV ↓","Run CSV ↓"));
+ set("oldSeeds",t("시드별 CSV ↓","Seed CSV ↓"));
+ $("iqQArrows").hidden=bc;
+ $("sweep").hidden=$("iqBetaResults").hidden=bc;
+ $("iqResults").style.gridTemplateColumns=bc?"1fr":"";
+ $("iqTau").parentElement.hidden=$("iqBeta").parentElement.hidden=bc;
+ $("iqStep").max=bc?100000:200000;
+ const ticks=bc?[0,50000,100000]:[0,100000,200000];
+ all("[data-at]").forEach((b,i)=>{b.dataset.at=ticks[i];b.textContent=num(ticks[i])});
+ $("iqlView").setAttribute("aria-labelledby",bc?"bcTab":"iqlTab");
+}
+function configure(){
+ for(const [id,field,values] of [["iqActor","actor",names],["iqTau","tau",data.taus],["iqBeta","beta",data.betas.map(Number)]]){
+  const buttons=all("#"+id+" button");
+  if(!buttons.length){
+   values.forEach((label,i)=>{
+    const b=document.createElement("button");
+    b.textContent=label;
+    b.onclick=()=>choose(field,i);
+    $(id).append(b);
+   });
   }
-  // Share the geometry, coordinate transform and symbols with the demonstration explorer.
-  const board=$("board").cloneNode(true);
-  board.removeAttribute("id");
-  board.querySelectorAll("[data-goal]").forEach(el=>el.removeAttribute("data-goal"));
-  board.querySelector("#cursor").remove();
-  board.querySelector("#others").remove();
-  const track=board.querySelector("#track");
-  track.removeAttribute("id");
-  track.setAttribute("class","eval-paths");
-  for (const a of actors) {
-    const figure=document.createElement("div");
-    figure.innerHTML='<h3>'+title(a)+'<span id="result-'+a+'"></span></h3>';
-    const map=board.cloneNode(true);
-    map.id="map-"+a;
-    figure.append(map);
-    $("policy-maps").append(figure);
+  all("#"+id+" button").forEach((b,i)=>pressed(b,i===iq[field]));
+ }
+ if(view==="bc"&&byQ())iq.mode="actor";
+ description();
+ showCurves();
+ update();
+}
+function choose(field,i){
+ iq[field]=i;
+ configure();
+}
+function clock(){
+ const total=iq[view];
+ $("iqStep").value=total;
+ set("iqTotal",num(total));
+ $("iqStep").setAttribute("aria-valuetext",num(total)+t("회"," updates"));
+ const act=actorStep(), q=qStep(), bc=view==="bc";
+ html("iqPhase",(bc?"":'<div class="'+(total<100000?"current":"")+'"><b>Q · V</b><span>'+num(q*1000)+(q===100?t(" · 고정"," · frozen"):"")+'</span></div>')+
+  '<div class="'+(bc||total>=100000?"current":"")+'"><b>Actor</b><span>'+(act?num(act*1000):t("학습 전","Untrained"))+'</span></div>');
+}
+let task=0;
+async function update(){
+ if(view!=="bc"&&view!=="iql")return;
+ const current=++task;
+ clock();
+ $("velocity").disabled=moving()&&view==="bc";
+ const ids=[key()];
+ if(view==="iql")ids.push(criticKey());
+ if($("trace").checked)ids.push("paths-"+key());
+ const missing=ids.filter(id=>!cache.has(id));
+ if(missing.length){
+  $("iqPanels").setAttribute("aria-busy","true");
+  set("trainingLoad",t("저장한 모델의 평가를 불러오는 중…","Loading checkpoint evaluations…"));
+  $("trainingLoad").hidden=false;
+  try{await Promise.all(missing.map(need))}
+  catch(e){
+   if(current===task){
+    console.error(e);
+    set("trainingLoad",t("평가 파일을 열 수 없어요. 페이지를 새로고침해 주세요.","Unable to load evaluation data. Please refresh."));
+   }
+   return;
   }
-  function draw(r) {
-    const key=(method==="BC"?"bc":"iql-"+r.tau.toFixed(1)+"-"+(Number.isInteger(r.beta)?r.beta.toFixed(1):r.beta))+"-"+r.actor;
-    const map=$("map-"+r.actor);
-    map.setAttribute("aria-label",setting(r)+" "+names[r.actor]+" 시드 0의 첫 30회 평가 궤적");
-    map.querySelector(".eval-paths").innerHTML=pretraining.paths[key].map(data=>{
-      const bytes=new DataView(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer);
-      const xy=[];
-      for(let i=0;i<bytes.byteLength;i+=4){
-        const [x,y]=pos([start[0]+bytes.getInt16(i,true)/100,start[1]+bytes.getInt16(i+2,true)/100]);
-        xy.push([+x.toFixed(2),+y.toFixed(2)]);
-      }
-      return line(xy,r.actor==="gaussian"?"#007d85":"#7540c4",3.4,'opacity=".36"');
-    }).join("");
-    $("result-"+r.actor).innerHTML='Return <b>'+r.Return.toFixed(2)+'</b>';
-  }
-  function update() {
-    document.querySelectorAll("[data-method]").forEach(b=>b.setAttribute("aria-pressed",method===b.dataset.method));
-    $("tau").disabled=$("beta").disabled=method==="BC";
-    highlight();
-    const [g,f]=actors.map(a=>sample.find(r=>same(r)&&r.actor===a));
-    $("selection").textContent=setting(g)+" 비교 ↓";
-    draw(g); draw(f);
-    const columns=["지표","Gaussian","Flow Matching"];
-    $("comparison-data").innerHTML=table(columns,[
-      ["할인 Return",score(g),score(f)],["A 도달",rate(g.A),rate(f.A)],
-      ["A–H 도달",rate(g.star),rate(f.star)],["세모 도달",rate(g.triangle),rate(f.triangle)],
-      ["시간 초과",rate(g.timeout),rate(f.timeout)],["D 분기 방문",rate(g.gate),rate(f.gate)],
-      ["R 통로 진입",rate(g.east),rate(f.east)],["R 도달",count(g),count(f)],
-      ["평균 스텝",g.steps.toFixed(2),f.steps.toFixed(2)]]);
-    const bySeed=seeds.filter(r=>r.evaluation==="sample"&&same(r));
-    $("per-seed").innerHTML='<div>'+table(["목표",...columns.slice(1)],
-      Array.from("ABCDEFGHR",k=>[k,rate(g[k]),rate(f[k])]))+'</div><div>'+
-      table(["시드",...columns.slice(1)],Array.from({length:10},(_,i)=>[i,...actors.map(a=>
-        bySeed.find(r=>r.actor===a&&r.seed===i).Return.toFixed(2))]))+'</div>';
-    const m=data.find(r=>r.evaluation==="mean"&&same(r));
-    $("mean-policy").innerHTML=table(["Gaussian","표집 행동","평균 행동"],[
-      ["할인 Return",score(g),score(m)],["A–H 도달",rate(g.star),rate(m.star)],
-      ["A 도달",rate(g.A),rate(m.A)],["D 분기 방문",rate(g.gate),rate(m.gate)],
-      ["시간 초과",rate(g.timeout),rate(m.timeout)]]);
-  }
-  document.querySelectorAll("[data-method]").forEach(b=>b.onclick=()=>{method=b.dataset.method;update()});
-  $("measure").onchange=heatmaps;
-  heatmaps(); update();
+ }
+ if(current!==task)return;
+ $("iqPanels").removeAttribute("aria-busy");
+ $("trainingLoad").hidden=true;
+ const stats=readCells();
+ drawBoard(stats);
+ inspect(stats);
+ tablesAtStep();
+}
+function seekStep(n){
+ iq[view]=Math.min(+$("iqStep").max,Math.max(0,n));
+ update();
+}
+$("iqStep").oninput=e=>seekStep(+e.target.value);
+all("[data-at]").forEach(b=>b.onclick=()=>seekStep(+b.dataset.at));
+$("velocity").onchange=e=>{iq.velocity=+e.target.value;update()};
+$("trace").onchange=update;
+$("measure").onchange=sweep;
+$("grid").onclick=e=>{
+ const cell=e.target.closest("[data-cell]");
+ if(cell){
+  [iq.actor,iq.tau,iq.beta]=cell.dataset.cell.split(",").map(Number);
+  configure();
+  document.querySelector(".iq-config").scrollIntoView();
+ }
+};
+for(const [id,mode] of [["iqActorArrows","actor"],["iqQArrows","q"],["iqMoves","move"]]){
+ $(id).onclick=()=>{iq.mode=mode;update()};
+}
+$("iqBoard").onclick=e=>{
+ const tile=e.target.closest(".tile");
+ if(!tile)return;
+ const s=+tile.dataset.id;
+ iq.highlight=iq.cell!==s||!iq.highlight;
+ iq.cell=s;
+ update();
+};
+new ResizeObserver(iqLayout).observe($("iqBoard"));
+document.addEventListener("keydown",e=>{
+ if(!["iql","bc"].includes(view)||$("setup").open||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==="Escape"&&iq.highlight){iq.highlight=false;update();return}
+ if(e.target.matches("input[type=range],select"))return;
+ if(["ArrowLeft","ArrowRight"].includes(e.key)){
+  e.preventDefault();
+  seekStep(iq[view]+(e.key==="ArrowRight"?1000:-1000));
+ }
+});
+
+function navigation(){
+ ++task;
+ const hash=location.hash.slice(1);
+ const learn=["pretrain","comparison","sweep","bc","iql"].includes(hash);
+ view=learn?(hash==="bc"?"bc":"iql"):["video","turn"].includes(hash)?hash:"maze";
+ if(view!=="video")movie.pause();
+ if(view!=="maze")stop();
+ if($("setup").open&&hash!=="setup")$("setup").close();
+ for(const id of ["maze","video","turn"])$(id).hidden=view!==id;
+ $("trainingLoad").hidden=true;
+ $("iqlView").hidden=!learn;
+ $("demoContext").hidden=learn;
+ $("langBtn").hidden=!learn;
+ if(!learn)en=false;
+ document.documentElement.lang=en?"en":"ko";
+ set("langBtn",en?"한국어":"EN");
+ $("close").setAttribute("aria-label",t("닫기","Close"));
+ $("rulesBtn").setAttribute("aria-label",t("환경 규칙","Rules"));
+ html("rulesBtn",icon("info")+t("환경 규칙","Rules"));
+ set("back",t("이산 미로 ↗","Discrete maze ↗"));
+ set("toTop",t("맨 위로 ↑","Back to top ↑"));
+ const tabs=[[t("환경과 시연","Maze & demos"),"map"],["IQL Offline Pretraining","training"],["BC","weight"],
+   [t("주행 영상","Videos"),"play"],[t("분기점 실험","D junction"),"compare"]];
+ all("#tabs button").forEach((b,i)=>{
+  pressed(b,b.dataset.view===view);
+  b.innerHTML=icon(tabs[i][1])+tabs[i][0];
+ });
+ if(learn){textLabels();configure()}
+ if(hash==="setup"&&!$("setup").open)$("setup").showModal();
+ if(["comparison","sweep"].includes(hash))$(hash).scrollIntoView();
+ else window.scrollTo(0,0);
+}
+all("#tabs button").forEach(b=>b.onclick=()=>{
+ const hash="#"+b.dataset.view;
+ if(location.hash===hash)window.scrollTo(0,0);
+ else {history.pushState(null,"",hash);navigation()}
+});
+$("rulesBtn").onclick=()=>$("setup").showModal();
+$("close").onclick=()=>$("setup").close();
+$("setup").onclose=()=>{if(location.hash==="#setup")history.replaceState(null,"","#maze")};
+$("langBtn").onclick=()=>{en=!en;navigation()};
+$("toTop").onclick=()=>window.scrollTo(0,0);
+window.addEventListener("hashchange",navigation);
+navigation();
 })();

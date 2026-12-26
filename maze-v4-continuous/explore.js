@@ -139,7 +139,7 @@ time.oninput=()=>{stop();seek(time.value)};
 select.onchange=()=>load(goal);
 $("other").onchange=background;
 document.addEventListener("keydown",e=>{
-  if(!["ArrowLeft","ArrowRight"].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey ||
+  if($("maze").hidden || $("setup").open || !["ArrowLeft","ArrowRight"].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey ||
      e.target.matches("select,video,input[type=range]") || $("board").getBoundingClientRect().bottom<0)return;
   e.preventDefault();
   stop();
@@ -162,17 +162,8 @@ function clip(index) {
 document.querySelectorAll("[data-clip]").forEach(b=>b.onclick=()=>clip(+b.dataset.clip));
 $("jump1").onclick=()=>{movie.currentTime=0;movie.play()};
 $("jump2").onclick=()=>{movie.currentTime=8.8;movie.play()};
-$("turnFilm").onclick=()=>{clip(1);$("video").scrollIntoView();movie.play()};
+$("turnFilm").onclick=()=>{location.hash="video";clip(1);movie.play()};
 movie.onplay=stop;
-function navigation(){
-  const section=Array.from(document.querySelectorAll("main > [id]")).filter(s=>s.getBoundingClientRect().top<window.innerHeight*.33).pop();
-  document.querySelectorAll("nav a").forEach(a=>{
-    if(a.hash==="#"+(section?.id || "maze"))a.setAttribute("aria-current","location");
-    else a.removeAttribute("aria-current");
-  });
-}
 setupBoard();
 tables();
 load("D");
-navigation();
-window.addEventListener("scroll",navigation,{passive:true});
