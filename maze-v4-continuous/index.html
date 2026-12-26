@@ -4,11 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta name="description" content="OccuTC의 연속 제어 미로. 400개 시연을 재생하고, 분기점의 속도와 우회전 시점이 R 도달에 미치는 영향을 확인합니다.">
+<meta name="description" content="연속 제어 미로의 시연 400개와 BC·IQL 사전학습 결과. Gaussian과 Flow Matching의 할인수익, 경로 선택과 D 분기 방문률을 비교합니다.">
 <title>maze-v4-continuous · OccuTC</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pretrain.css">
 <script defer src="trajectories.js"></script>
 <script defer src="explore.js"></script>
+<script defer src="pretrain-data.js"></script>
+<script defer src="pretrain.js"></script>
 </head>
 <body id="top">
 <header><div class="wrap line">
@@ -17,7 +20,7 @@
 </div></header>
 <main class="wrap">
 <div class="line tabs">
- <nav aria-label="섹션"><a href="#maze" aria-current="location">미로와 시연</a><a href="#video">주행 영상</a><a href="#turn">분기점 실험</a><a href="#setup">설정</a></nav>
+ <nav aria-label="섹션"><a href="#maze" aria-current="location">미로와 시연</a><a href="#pretrain">BC · IQL</a><a href="#video">주행 영상</a><a href="#turn">분기점 실험</a><a href="#setup">설정</a></nav>
  <div class="spec">PointMaze <i></i> 10 Hz <i></i> H = 160 <i></i> γ = 0.996</div>
 </div>
 <div id="maze" class="columns">
@@ -47,6 +50,66 @@
  <div class="readout">시연 중에는 <strong>A</strong>의 평균 수익이 가장 높아요. <strong>D</strong>로 향하다가 (1, 12)에서 오른쪽으로 꺾으면 시연에 없는 <strong class="green">R</strong>에 갈 수 있어요.</div>
 </section>
 </div>
+<section id="pretrain" aria-labelledby="pretrain-title">
+ <div class="card section">
+  <div class="line pre-head">
+   <h2 id="pretrain-title">BC · IQL 오프라인 사전학습</h2>
+   <div class="downloads"><a href="pretrain-summary.csv" download>설정별 CSV ↓</a><a href="pretrain-seeds.csv" download>시드별 CSV ↓</a></div>
+  </div>
+  <p class="sub">A–H 시연 400개로 학습했어요. 각 설정을 시드 10개로 학습한 뒤, 정책을 고정하고 시드마다 100회씩 행동을 표집해 주행했어요.</p>
+  <div class="finding"><div><b>66.76</b><span>최고 평균 할인 Return</span></div>
+   <p>Gaussian IQL은 τ = 0.7, β = 3에서 전체 주행의 <strong>97.9%</strong>에서 A에 도착했어요. 반면 β = 3에서는 두 Actor와 네 τ를 합친 <strong>8,000회</strong> 중 R로 이어지는 D 분기를 지난 주행이 한 번도 없었어요.</p>
+  </div>
+  <h3>BC와 Actor별 최고 수익 조건</h3>
+  <div id="top-policies" class="policy-table"></div>
+  <p class="hint">±는 시드 간 표본 표준편차예요. IQL은 Actor별로 24개 조합 중 평균 수익이 가장 높은 조건을 골랐어요. 원본 시연의 평균은 63.88이에요.</p>
+ </div>
+ <div class="card section" id="sweep">
+  <div class="line pre-head"><h2>IQL의 τ와 β에 따른 변화</h2>
+   <label class="measure">지표 <select id="measure">
+    <option value="Return">할인 Return</option><option value="gate">D 분기 방문률</option>
+    <option value="east">R 통로 진입률</option><option value="R">R 도달률</option>
+    <option value="A">A 도달률</option><option value="star">A–H 도달률</option>
+    <option value="triangle">세모 도달률</option><option value="timeout">시간 초과율</option>
+    <option value="steps">평균 스텝</option><option value="Return_sd">Return 표준편차</option>
+   </select></label>
+  </div>
+  <p class="sub">같은 τ와 β에서 Gaussian의 평균 수익이 24개 조합 중 23개에서 더 높았어요. 표의 숫자를 누르면 아래에서 두 정책의 경로를 같은 조건으로 비교할 수 있어요.</p>
+  <div class="pair" id="heat-pair"></div>
+  <div class="line heat-foot"><div id="scale"></div><a href="#comparison" id="selection"></a></div>
+ </div>
+ <div class="card section" id="comparison">
+  <div class="line pre-head">
+   <h2>같은 조건의 정책 비교</h2>
+   <div class="settings">
+    <div class="toggle"><button type="button" data-method="BC">BC</button><button type="button" data-method="IQL">IQL</button></div>
+    <label>τ <select id="tau"></select></label><label>β <select id="beta"></select></label>
+   </div>
+  </div>
+  <div class="legend"><span class="blue">★ <b>A–H +80</b></span><span class="green">★ <b>R +160</b></span><span class="red">▲ <b>세모 +40</b></span><span class="purple">▢ <b>D 분기 (1, 12)</b></span></div>
+  <div class="pair" id="policy-maps"></div>
+  <p class="hint">지도는 시드 0의 첫 30회 평가에서 매 행동 직전 위치를 이은 선이에요. 아래 표는 시드 10개의 전체 1,000회 기준이에요.</p>
+  <div id="comparison-data" aria-live="polite"></div>
+  <p class="hint">D 분기는 (1, 12), R 통로는 동쪽의 (2, 12)를 한 번이라도 지난 비율이에요. R 도달 횟수는 최종 목표가 R이었던 경우만 세요.</p>
+  <details><summary>목표별 도달률과 시드별 수익</summary><div id="per-seed"></div></details>
+  <details><summary>Gaussian의 평균 행동으로 주행하면?</summary><p>행동을 표집하는 대신 매 스텝 Gaussian의 평균을 사용했어요. 시작점과 동역학이 고정되어 있어 시드마다 한 번씩 평가했어요.</p><div id="mean-policy"></div></details>
+  <details><summary>학습 설정과 평가 방법</summary>
+   <div class="turns">
+    <div><h3>50개 설정 · 시드 0–9</h3>
+     <p>BC는 시연에 같은 가중치를 줬어요. IQL은 τ별로 Q 두 개와 V를 10만 회 학습하고 동결했어요. 같은 시드와 τ에서는 두 Actor와 β 6개가 이 Q와 V를 공유해요.</p>
+     <div class="math">w = min(100, exp(β × (min Q<sub>target</sub> − V)))</div>
+     <p>β는 이점에 곱하는 역온도예요. 전이를 균등하게 복원추출하고 가중치를 손실에 한 번 곱했어요. BC와 IQL 모두 Actor를 10만 회 갱신했어요.</p>
+    </div>
+    <div><h3>두 Actor의 차이</h3>
+     <p><b>Gaussian</b>은 SB3 대각 정규분포로 상태별 평균과 상태 공통 표준편차를 학습해요. 시연 행동의 음의 로그우도를 최소화해요.</p>
+     <p><b>Flow Matching</b>은 표준정규 잡음과 시연 행동을 선형 보간하고, 두 벡터의 차이를 예측해요. 평가할 때 Euler 10회로 행동을 만들어요.</p>
+     <p>두 정책 모두 실행 직전에 행동을 [−1, 1]로 제한해요. 같은 시드에서는 에피소드와 스텝별로 같은 표준정규 난수를 사용했어요.</p>
+    </div>
+   </div>
+   <p>공통 설정은 256 × 256 MLP, 각 은닉층의 LayerNorm과 ReLU, Adam 학습률 0.0003, 배치 64예요. 시연의 위치와 속도를 표준화하고 보상은 원값을 썼어요. 할인 Return은 0.996<sup>T−1</sup> × 마지막 보상이고 시간 초과는 0이에요. 온라인 학습이나 추가 탐색 잡음 없이 최종 정책만 평가했어요.</p>
+  </details>
+ </div>
+</section>
 <section class="card section" id="video">
  <div class="line"><h2>실제 주행 영상</h2><a id="file" href="maze-v4-10hz.mp4" download>MP4 ↓</a></div>
  <div class="line moviebar">
