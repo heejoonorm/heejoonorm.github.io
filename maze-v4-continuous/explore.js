@@ -139,7 +139,7 @@ time.oninput=()=>{stop();seek(time.value)};
 select.onchange=()=>load(goal);
 $("other").onchange=background;
 document.addEventListener("keydown",e=>{
-  if($("maze").hidden || $("setup").open || !["ArrowLeft","ArrowRight"].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey ||
+  if($("environment").hidden || $("setup").open || !["ArrowLeft","ArrowRight"].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey ||
      e.target.matches("select,video,input[type=range]") || $("board").getBoundingClientRect().bottom<0)return;
   e.preventDefault();
   stop();
@@ -162,7 +162,7 @@ function clip(index) {
 document.querySelectorAll("[data-clip]").forEach(b=>b.onclick=()=>clip(+b.dataset.clip));
 $("jump1").onclick=()=>{movie.currentTime=0;movie.play()};
 $("jump2").onclick=()=>{movie.currentTime=8.8;movie.play()};
-$("turnFilm").onclick=()=>{location.hash="video";clip(1);movie.play()};
+$("turnFilm").onclick=()=>{location.hash="video";$("video").scrollIntoView();clip(1);movie.play()};
 movie.onplay=stop;
 setupBoard();
 tables();

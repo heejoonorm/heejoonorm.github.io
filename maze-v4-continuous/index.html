@@ -7,11 +7,11 @@
 <meta name="description" content="연속 제어 미로의 시연 400개와 BC·IQL 사전학습 결과. Gaussian과 Flow Matching의 할인수익, 경로 선택과 D 분기 방문률을 비교합니다.">
 <title>maze-v4-continuous · OccuTC</title>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="pretrain.css?v=2">
+<link rel="stylesheet" href="pretrain.css?v=3">
 <script defer src="trajectories.js"></script>
-<script defer src="explore.js?v=2"></script>
+<script defer src="explore.js?v=3"></script>
 <script defer src="timeline.js"></script>
-<script defer src="pretrain.js?v=2"></script>
+<script defer src="pretrain.js?v=3"></script>
 </head>
 <body id="top">
 <header><div class="wrap line">
@@ -21,14 +21,13 @@
 <main class="wrap">
 <div class="line navline">
  <nav id="tabs" aria-label="실험">
-  <button id="demoTab" data-view="maze" aria-controls="maze">환경과 시연</button>
-  <button id="iqlTab" data-view="iql" aria-controls="iqlView">IQL Offline Pretraining</button>
-  <button id="bcTab" data-view="bc" aria-controls="iqlView">BC</button>
-  <button id="videoTab" data-view="video" aria-controls="video">주행 영상</button>
-  <button id="turnTab" data-view="turn" aria-controls="turn">분기점 실험</button>
+  <button id="demoTab" data-view="maze" aria-controls="environment">환경과 시연</button>
+  <button id="pretrainTab" data-view="pretrain" aria-controls="iqlView">Offline Pretraining</button>
  </nav>
+ <button class="text" id="compareJump" hidden></button>
  <div class="context" id="demoContext">PointMaze <i></i> 10 Hz <i></i> H = 160 <i></i> γ = 0.996</div>
 </div>
+<div id="environment">
 <div id="maze" class="columns">
 <section class="card map">
  <div class="line"><h2>시연 탐색</h2><label class="check"><input type="checkbox" id="other" checked>다른 시연 경로</label></div>
@@ -56,10 +55,43 @@
  <div class="readout">시연 중에는 <strong>A</strong>의 평균 수익이 가장 높아요. <strong>D</strong>로 향하다가 (1, 12)에서 오른쪽으로 꺾으면 시연에 없는 <strong class="green">R</strong>에 갈 수 있어요.</div>
 </section>
 </div>
+<section class="card section" id="video">
+ <div class="line"><h2>실제 주행 영상</h2><a id="file" href="maze-v4-10hz.mp4" download>MP4 ↓</a></div>
+ <div class="line moviebar">
+  <div class="toggle"><button aria-pressed="true" data-clip="0">D와 R 주행</button><button aria-pressed="false" data-clip="1">우회전 시점 비교</button></div>
+  <div class="jump"><button id="jump1">00:00 &nbsp; D 시연</button><button id="jump2">00:08.8 &nbsp; R 평가</button></div>
+ </div>
+ <video id="movie" aria-label="D 시연과 R 경로 지정 평가" controls playsinline preload="metadata" poster="maze-v4-10hz.jpg" src="maze-v4-10hz.mp4"></video>
+ <p class="sub" id="caption">D 시연 5번과 R 평가 5번을 실제 속도로 재생합니다. 오른쪽은 MuJoCo 추적 카메라입니다. R 경로는 제어기에 미리 지정했어요.</p>
+</section>
+<section class="card section" id="turn">
+ <h2>분기점에서 오른쪽으로 갈 수 있을까?</h2>
+ <div class="turns">
+  <div>
+   <h3>언제부터 밀어야 할까?</h3>
+   <p>같은 D 시연 50개에서 개입 시점만 바꿨어요. 해당 칸에 처음 들어선 제어 시점부터 오른쪽으로 최대 힘을 주고, (3, 12)에 들어서면 위로 밀었어요.</p>
+   <div class="bar"><span>(1, 11)부터</span><div><i style="width:100%"></i></div><b>50 / 50</b></div>
+   <div class="bar"><span>(1, 12)부터</span><div><i style="width:64%"></i></div><b>32 / 50</b></div>
+   <p class="hint">개입 후 4초 내 R에 도착한 횟수예요. 늦게 꺾은 나머지 18개는 관성으로 D에 도착했어요.</p>
+   <button id="turnFilm">비교 영상 보기 ↗</button>
+  </div>
+  <div>
+   <h3>무작위 힘으로도 꺾을 수 있을까?</h3>
+   <p>D 시연이 (1, 12)에 처음 들어선 제어 시점에서 시작했어요. 각 조건은 초기 상태 50개에서 10회씩, 최대 8초 동안 진행했어요.</p>
+   <table class="fork"><thead><tr><th>입력 조건</th><th>우측 진입</th><th>R 도착</th><th>D 도착</th></tr></thead><tbody id="forkRows"></tbody></table>
+   <p class="hint">우측 진입은 (2, 12)를 지난 비율이에요. 정지 조건만 초기 속도를 0으로 두었어요. R과 D에 도착하지 못한 경우는 시간 초과예요.</p>
+  </div>
+ </div>
+ <details><summary>탐색 입력과 해석</summary><p>가우시안 입력은 매 스텝 각 축의 힘을 평균 0, 표준편차 σ인 정규분포에서 독립적으로 뽑아 [−1, 1]로 제한합니다. 균등 입력은 각 축을 [−1, 1]에서 독립 표집합니다. 경로 지정은 (1, 12) → (3, 12) → (3, 14)를 따라가는 제어기입니다. 시연 행동에 노이즈를 더한 실험이나 학습된 RL 정책의 성공률로 해석할 수는 없어요.</p></details>
+</section>
+</div>
  <div id="trainingLoad" class="card" role="status" hidden></div>
- <section id="iqlView" hidden aria-labelledby="iqlTab">
+ <section id="iqlView" hidden aria-labelledby="pretrainTab">
  <div class="card iq-config">
   <div class="iq-picks">
+   <div><b id="methodLabel">방법</b><div class="control" id="methodPicker" role="group" aria-labelledby="methodLabel">
+    <button id="bcTab" data-method="bc">BC</button><button id="iqlTab" data-method="iql">IQL</button>
+   </div></div>
    <div><b>Actor</b><div class="control" id="iqActor" role="group" aria-label="Actor"></div></div>
    <div><b>τ</b><div class="control" id="iqTau" role="group" aria-label="τ"></div></div>
    <div><b>β</b><div class="control" id="iqBeta" role="group" aria-label="β"></div></div>
@@ -107,7 +139,29 @@
    </div>
   </section>
  </div>
- <section class="card iq-results" id="comparison">
+ <section class="card section" id="comparison" aria-labelledby="comparisonTitle">
+  <div class="line comparison-head">
+   <h2 id="comparisonTitle">같은 조건의 정책 비교</h2>
+   <div class="settings">
+    <div class="toggle" role="group" aria-labelledby="comparisonTitle">
+     <button data-method="bc">BC</button><button data-method="iql">IQL</button>
+    </div>
+    <label>τ <select id="tau"></select></label><label>β <select id="beta"></select></label>
+   </div>
+  </div>
+  <div class="legend">
+   <span class="blue">★ <b>A–H +80</b></span><span class="green">★ <b>R +160</b></span>
+   <span class="red">▲ <b id="triangleLabel">세모 +40</b></span><span class="purple">▢ <b id="gateLabel">D 분기 (1, 12)</b></span>
+  </div>
+  <div class="pair" id="policy-maps"></div>
+  <p class="hint" id="comparisonNote"></p>
+  <div class="compare-footer">
+   <label for="compareStep">Actor <output id="compareTotal" for="compareStep"></output></label>
+   <input id="compareStep" type="range" min="0" max="100000" step="1000" value="100000">
+   <a id="referenceLink" href="bc-comparison.png" target="_blank" rel="noopener">BC 원본 이미지 ↗</a>
+  </div>
+ </section>
+ <section class="card iq-results" id="learningCurves">
   <div class="line"><h2 id="curveTitle"></h2><div class="legend" id="curveLegend"></div></div>
   <div id="curves"></div>
   <p class="note" id="curveNote"></p>
@@ -187,35 +241,6 @@
    <div class="actions"><a href="pretrain-summary.csv" download id="oldSummary"></a><a href="pretrain-seeds.csv" download id="oldSeeds"></a></div>
   </details>
  </section>
-</section>
-<section class="card section" hidden id="video">
- <div class="line"><h2>실제 주행 영상</h2><a id="file" href="maze-v4-10hz.mp4" download>MP4 ↓</a></div>
- <div class="line moviebar">
-  <div class="toggle"><button aria-pressed="true" data-clip="0">D와 R 주행</button><button aria-pressed="false" data-clip="1">우회전 시점 비교</button></div>
-  <div class="jump"><button id="jump1">00:00 &nbsp; D 시연</button><button id="jump2">00:08.8 &nbsp; R 평가</button></div>
- </div>
- <video id="movie" aria-label="D 시연과 R 경로 지정 평가" controls playsinline preload="metadata" poster="maze-v4-10hz.jpg" src="maze-v4-10hz.mp4"></video>
- <p class="sub" id="caption">D 시연 5번과 R 평가 5번을 실제 속도로 재생합니다. 오른쪽은 MuJoCo 추적 카메라입니다. R 경로는 제어기에 미리 지정했어요.</p>
-</section>
-<section class="card section" hidden id="turn">
- <h2>분기점에서 오른쪽으로 갈 수 있을까?</h2>
- <div class="turns">
-  <div>
-   <h3>언제부터 밀어야 할까?</h3>
-   <p>같은 D 시연 50개에서 개입 시점만 바꿨어요. 해당 칸에 처음 들어선 제어 시점부터 오른쪽으로 최대 힘을 주고, (3, 12)에 들어서면 위로 밀었어요.</p>
-   <div class="bar"><span>(1, 11)부터</span><div><i style="width:100%"></i></div><b>50 / 50</b></div>
-   <div class="bar"><span>(1, 12)부터</span><div><i style="width:64%"></i></div><b>32 / 50</b></div>
-   <p class="hint">개입 후 4초 내 R에 도착한 횟수예요. 늦게 꺾은 나머지 18개는 관성으로 D에 도착했어요.</p>
-   <button id="turnFilm">비교 영상 보기 ↗</button>
-  </div>
-  <div>
-   <h3>무작위 힘으로도 꺾을 수 있을까?</h3>
-   <p>D 시연이 (1, 12)에 처음 들어선 제어 시점에서 시작했어요. 각 조건은 초기 상태 50개에서 10회씩, 최대 8초 동안 진행했어요.</p>
-   <table class="fork"><thead><tr><th>입력 조건</th><th>우측 진입</th><th>R 도착</th><th>D 도착</th></tr></thead><tbody id="forkRows"></tbody></table>
-   <p class="hint">우측 진입은 (2, 12)를 지난 비율이에요. 정지 조건만 초기 속도를 0으로 두었어요. R과 D에 도착하지 못한 경우는 시간 초과예요.</p>
-  </div>
- </div>
- <details><summary>탐색 입력과 해석</summary><p>가우시안 입력은 매 스텝 각 축의 힘을 평균 0, 표준편차 σ인 정규분포에서 독립적으로 뽑아 [−1, 1]로 제한합니다. 균등 입력은 각 축을 [−1, 1]에서 독립 표집합니다. 경로 지정은 (1, 12) → (3, 12) → (3, 14)를 따라가는 제어기입니다. 시연 행동에 노이즈를 더한 실험이나 학습된 RL 정책의 성공률로 해석할 수는 없어요.</p></details>
 </section>
 <dialog id="setup" aria-labelledby="rulesTitle">
  <div class="line"><h2 id="rulesTitle"><span lang="ko">환경과 데이터셋 설정</span><span lang="en">Environment and dataset</span></h2><button id="close" class="text dialog-close" aria-label="닫기">×</button></div>

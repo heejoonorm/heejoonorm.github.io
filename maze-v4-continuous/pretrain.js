@@ -136,19 +136,55 @@ function need(id){
  document.head.append(script);
  return promise;
 }
-function samplePaths(){
- const xy=cache.get("paths-"+key());
+// Reuse the demonstration maze, including its goal symbols and the D junction.
+function makeComparison(){
+ const template=$("board").cloneNode(true);
+ template.querySelector("#cursor").remove();
+ template.querySelector("#others").remove();
+ template.querySelectorAll("[data-goal]").forEach(el=>el.removeAttribute("data-goal"));
+ const track=template.querySelector("#track");
+ track.removeAttribute("id");
+ track.setAttribute("class","eval-paths");
+ actors.forEach((actor,i)=>{
+  const panel=document.createElement("div"),map=template.cloneNode(true);
+  panel.innerHTML='<h3><span class="actor-name '+actor+'">'+names[i]+'</span><span>Return <b id="result-'+actor+'"></b></span></h3>';
+  map.id="map-"+actor;
+  panel.append(map);
+  $("policy-maps").append(panel);
+ });
+ for(const field of ["tau","beta"]){
+  const values=field==="tau"?data.taus:data.betas;
+  values.forEach(v=>$(field).add(new Option(Number(v),v)));
+  $(field).onchange=()=>choose(field,$(field).selectedIndex);
+ }
+}
+function samplePaths(a,overlay=false){
+ const xy=cache.get("paths-"+key(a));
+ const color=overlay?"#df6808":colors[a];
+ const scale=overlay ? .33 : .4;
+ const [cx,cy]=overlay?[X(808),Y(808)]:pos(start);
  let paths="";
  for(let i=0;i<30;i++){
   const offset=((actorStep()-data.first)*30+i)*321;
   const coords=[];
   for(let j=0;j<xy[offset];j++){
    const k=offset+1+2*j;
-   coords.push((X(808)+.33*xy[k]).toFixed(2)+","+(Y(808)-.33*xy[k+1]).toFixed(2));
+   coords.push([(cx+scale*xy[k]).toFixed(2),(cy-scale*xy[k+1]).toFixed(2)]);
   }
-  paths+='<polyline points="'+coords.join(" ")+'" fill="none" stroke="#df6808" stroke-width="1.45" opacity=".53"/>';
+  paths+=line(coords,color,overlay?1.45:3.4,overlay?'opacity=".53"':'opacity=".36"');
  }
  return paths;
+}
+function drawComparison(){
+ const step=actorStep()*1000;
+ $("compareStep").value=step;
+ set("compareTotal",num(step));
+ actors.forEach((actor,i)=>{
+  const map=$("map-"+actor);
+  map.setAttribute("aria-label",view.toUpperCase()+" · "+names[i]+" · "+num(step)+t("회 · 시드 0의 첫 30회 주행"," updates · first 30 episodes of seed 0"));
+  map.querySelector(".eval-paths").innerHTML=samplePaths(i);
+  set("result-"+actor,fmt(summary(key(i))[0]));
+ });
 }
 
 // Force directions and first exits have different denominators.
@@ -207,7 +243,7 @@ function drawBoard(stats){
   const cell=stats.get(id);
   return '<g class="iq-arrow" data-source="'+id+'" data-mode="'+cell.best+'" transform="translate('+point(id)+')">'+glyph(id,cell,stats)+'</g>';
  }).join(""));
- html("policyPaths",$("trace").checked?samplePaths():"");
+ html("policyPaths",$("trace").checked?samplePaths(iq.actor,true):"");
  svg.setAttribute("aria-label",t("상태별 정책 · 선택한 칸 ","Policy by state · selected cell ")+label(s));
  board.classList.toggle("spotlight",iq.highlight);
  focus.hidden=!iq.highlight;
@@ -283,7 +319,7 @@ function inspect(stats){
      t(" 아래는 S에서 출발한 1,000회 평가예요."," Below are 1,000 episodes from S."));
 }
 
-const colors=["#2959bf","#b35516"];
+const colors=["#007d85","#7540c4"];
 const measureNames=()=>["Return","Return SD","A +80",t("D 분기 방문","D junction"),t("R 통로 진입","East exit"),"R +160",t("세모 +40","Triangle +40"),t("시간 초과","Timeout"),"A–H +80",t("평균 스텝","Mean steps"),..."BCDEFGH"];
 function chart(field){
  const series=actors.map((_,a)=>data.series[key(a)].map(row=>row[field]));
@@ -345,7 +381,7 @@ function sweep(){
   const rows=data.taus.map((tau,i)=>"<tr><th>"+tau+"</th>"+data.betas.map((beta,j)=>{
    const v=summary(key(a,i,j))[k], tone=hi===lo?0:(v-lo)/(hi-lo);
    const selected=iq.actor===a&&iq.tau===i&&iq.beta===j;
-   const color="rgba("+(a?"214,112,25,":"44,96,210,")+(.04+.38*tone)+")";
+   const color="rgba("+(a?"117,64,196,":"0,125,133,")+(.04+.38*tone)+")";
    const label=[names[a],"τ "+tau,"β "+beta].join(" · ");
    const value=k<2||k===9?fmt(v):(100*v).toFixed(1)+"%";
    return '<td><button style="background:'+color+'" aria-label="'+label+' · '+value+'" data-cell="'+[a,i,j].join(",")+'" aria-pressed="'+selected+'">'+value+'</button></td>';
@@ -415,6 +451,14 @@ function description(){
 }
 function textLabels(){
  const bc=view==="bc";
+ set("methodLabel",t("방법","Method"));
+ set("compareJump",t("정책 비교 ↓","Compare policies ↓"));
+ set("comparisonTitle",t("같은 조건의 정책 비교","Compare policies under the same conditions"));
+ set("triangleLabel",t("세모 +40","Triangles +40"));
+ set("gateLabel",t("D 분기 (1, 12)","D junction (1, 12)"));
+ set("comparisonNote",t("시드 0의 첫 30회 주행에서 행동 직전 위치를 이었어요. Return은 시드 10개의 전체 1,000회 평균이에요.",
+  "Paths connect pre-action positions in the first 30 episodes of seed 0. Return averages all 1,000 episodes across 10 seeds."));
+ set("referenceLink",t("BC 원본 이미지 ↗","Original BC image ↗"));
  set("iqMapTitle",t("상태별 정책","Policy by state"));
  set("iqArrowLabel",t("화살표 기준","Arrows"));
  set("iqActorArrows",t("Actor 확률","Actor"));
@@ -450,9 +494,12 @@ function textLabels(){
  $("iqStep").max=bc?100000:200000;
  const ticks=bc?[0,50000,100000]:[0,100000,200000];
  all("[data-at]").forEach((b,i)=>{b.dataset.at=ticks[i];b.textContent=num(ticks[i])});
- $("iqlView").setAttribute("aria-labelledby",bc?"bcTab":"iqlTab");
+ $("tau").disabled=$("beta").disabled=bc;
+ all("[data-method]").forEach(b=>pressed(b,b.dataset.method===view));
 }
 function configure(){
+ $("tau").selectedIndex=iq.tau;
+ $("beta").selectedIndex=iq.beta;
  for(const [id,field,values] of [["iqActor","actor",names],["iqTau","tau",data.taus],["iqBeta","beta",data.betas.map(Number)]]){
   const buttons=all("#"+id+" button");
   if(!buttons.length){
@@ -489,12 +536,12 @@ async function update(){
  const current=++task;
  clock();
  $("velocity").disabled=moving()&&view==="bc";
- const ids=[key()];
+ const ids=[key(),"paths-"+key(0),"paths-"+key(1)];
  if(view==="iql")ids.push(criticKey());
- if($("trace").checked)ids.push("paths-"+key());
  const missing=ids.filter(id=>!cache.has(id));
  if(missing.length){
   $("iqPanels").setAttribute("aria-busy","true");
+  $("policy-maps").setAttribute("aria-busy","true");
   set("trainingLoad",t("저장한 모델의 평가를 불러오는 중…","Loading checkpoint evaluations…"));
   $("trainingLoad").hidden=false;
   try{await Promise.all(missing.map(need))}
@@ -508,10 +555,12 @@ async function update(){
  }
  if(current!==task)return;
  $("iqPanels").removeAttribute("aria-busy");
+ $("policy-maps").removeAttribute("aria-busy");
  $("trainingLoad").hidden=true;
  const stats=readCells();
  drawBoard(stats);
  inspect(stats);
+ drawComparison();
  tablesAtStep();
 }
 function seekStep(n){
@@ -519,6 +568,7 @@ function seekStep(n){
  update();
 }
 $("iqStep").oninput=e=>seekStep(+e.target.value);
+$("compareStep").oninput=e=>seekStep(+e.target.value+(view==="iql"?100000:0));
 all("[data-at]").forEach(b=>b.onclick=()=>seekStep(+b.dataset.at));
 $("velocity").onchange=e=>{iq.velocity=+e.target.value;update()};
 $("trace").onchange=update;
@@ -553,15 +603,18 @@ document.addEventListener("keydown",e=>{
  }
 });
 
-function navigation(){
+let method="iql";
+function navigation(scroll=true){
  ++task;
  const hash=location.hash.slice(1);
  const learn=["pretrain","comparison","sweep","bc","iql"].includes(hash);
- view=learn?(hash==="bc"?"bc":"iql"):["video","turn"].includes(hash)?hash:"maze";
- if(view!=="video")movie.pause();
- if(view!=="maze")stop();
+ if(hash==="iql"||hash==="bc")method=hash;
+ if(hash==="sweep")method="iql";
+ view=learn?method:"maze";
+ if(learn){movie.pause();stop()}
  if($("setup").open&&hash!=="setup")$("setup").close();
- for(const id of ["maze","video","turn"])$(id).hidden=view!==id;
+ $("environment").hidden=learn;
+ $("compareJump").hidden=!learn;
  $("trainingLoad").hidden=true;
  $("iqlView").hidden=!learn;
  $("demoContext").hidden=learn;
@@ -574,27 +627,35 @@ function navigation(){
  html("rulesBtn",icon("info")+t("환경 규칙","Rules"));
  set("back",t("이산 미로 ↗","Discrete maze ↗"));
  set("toTop",t("맨 위로 ↑","Back to top ↑"));
- const tabs=[[t("환경과 시연","Maze & demos"),"map"],["IQL Offline Pretraining","training"],["BC","weight"],
-   [t("주행 영상","Videos"),"play"],[t("분기점 실험","D junction"),"compare"]];
- all("#tabs button").forEach((b,i)=>{
-  pressed(b,b.dataset.view===view);
-  b.innerHTML=icon(tabs[i][1])+tabs[i][0];
- });
+ html("demoTab",icon("map")+t("환경과 시연","Maze & demos"));
+ html("pretrainTab",icon("training")+"Offline Pretraining");
+ pressed($("demoTab"),!learn);
+ pressed($("pretrainTab"),learn);
  if(learn){textLabels();configure()}
  if(hash==="setup"&&!$("setup").open)$("setup").showModal();
- if(["comparison","sweep"].includes(hash))$(hash).scrollIntoView();
+ if(!scroll)return;
+ if(["comparison","sweep","turn","video"].includes(hash))$(hash).scrollIntoView();
  else window.scrollTo(0,0);
 }
 all("#tabs button").forEach(b=>b.onclick=()=>{
  const hash="#"+b.dataset.view;
- if(location.hash===hash)window.scrollTo(0,0);
- else {history.pushState(null,"",hash);navigation()}
+ if(location.hash!==hash)history.pushState(null,"",hash);
+ navigation();
 });
+all("[data-method]").forEach(b=>b.onclick=()=>{
+ if(b.dataset.method===view)return;
+ const compare=b.closest("#comparison");
+ history.pushState(null,"","#"+b.dataset.method);
+ navigation(false);
+ if(compare)compare.scrollIntoView();
+});
+$("compareJump").onclick=()=>$("comparison").scrollIntoView();
 $("rulesBtn").onclick=()=>$("setup").showModal();
 $("close").onclick=()=>$("setup").close();
 $("setup").onclose=()=>{if(location.hash==="#setup")history.replaceState(null,"","#maze")};
-$("langBtn").onclick=()=>{en=!en;navigation()};
+$("langBtn").onclick=()=>{en=!en;navigation(false)};
 $("toTop").onclick=()=>window.scrollTo(0,0);
-window.addEventListener("hashchange",navigation);
+window.addEventListener("hashchange",()=>navigation());
+makeComparison();
 navigation();
 })();
