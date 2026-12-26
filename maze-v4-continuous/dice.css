@@ -1,0 +1,91 @@
+#diceView{font-variant-numeric:tabular-nums}
+#diceControls{margin-bottom:14px;flex-wrap:wrap;gap:9px 14px}
+#diceControls .control{background:#e6ebf2;border-radius:12px;padding:4px}
+#diceControls button{padding:7px 12px;font-size:14px;min-height:35px}
+#diceControls button[aria-pressed=true]{background:#223e79;color:white}
+#diceModels span{font-size:12px;opacity:.9}
+#diceAlphas{margin-left:auto}
+#diceAlphas b{padding:0 10px;color:var(--sub)}
+#diceInput{margin-right:auto}
+#diceLegend{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;align-items:center;padding:12px 10px;font-size:13px;margin-bottom:15px;color:var(--sub)}
+#diceLegend strong{color:var(--ink);font-size:14px}
+#diceLegend span{display:inline-flex;align-items:center;gap:5px}
+#diceLegend svg{width:23px;height:16px}
+#dicePanels .card{padding:0}
+#dicePanels .mapbox{aspect-ratio:570/580;margin:8px auto 2px;width:min(100%,580px,66vh)}
+#dicePanels .board .tile.current rect{fill:#dceaff;stroke:#315bd5;stroke-width:2.2}
+.dice-edge{cursor:pointer}
+.dice-edge:hover path{stroke:#162941;stroke-width:1.2}
+.dice-share{color:#225277;font-size:14px}
+.dice-inspect{margin:auto 16px 15px;display:flex;background:#f4f7fc;border:1px solid #e1e9f5;align-items:center;padding:8px;gap:10px;border-radius:10px;flex-wrap:wrap}
+.dice-inspect select{font-size:13px;min-height:32px;padding:4px;max-width:100%}
+.dice-inspect output{display:flex;column-gap:14px;row-gap:3px;flex-wrap:wrap;font-size:14px;align-items:center;flex:1;min-width:146px}
+.dice-inspect output span{white-space:nowrap}
+.dice-inspect small{font-size:12px;font-weight:500}
+#diceMapNote{margin:10px 5px 18px;line-height:1.65}
+.dice-results{margin-top:16px;padding:17px 21px 12px}
+.dice-results .line{margin-bottom:8px;flex-wrap:wrap;gap:4px}
+.dice-results .line button{color:#2853a4}
+#diceFinding{color:#234775;background:#f1f6ff;border-radius:10px;padding:11px 15px;font-size:14px;margin:4px 0 12px}
+#diceView table{font-size:14px}
+#diceView th:first-child{text-align:left}
+#diceView thead th{font-size:13px;color:var(--sub);background:#f6f8fb}
+#diceView .dice-chosen{color:#234887;background:#eef4fd;font-weight:650}
+#diceView td:last-child{font-weight:500}
+#diceView .dice-more{color:#087268}
+#diceView .dice-less{color:#a84921}
+#diceView .dice-total{border-top:2px solid #d9e3f2}
+#diceView .note{margin-top:9px}
+#diceCells tr[data-cell]{cursor:pointer}
+#diceCells tr[data-cell]:is(:hover,.dice-selected) :is(th,td){background:#eef4fd;color:#244a9c}
+#diceCells button{color:inherit;font-size:inherit;padding:0;min-height:24px}
+#diceSettings{border-top:1px solid #e7edf5;padding-top:15px}
+#diceSettings p{margin-top:10px}
+#diceView .obj-math{min-width:0}
+@media(max-width:1050px){
+ #diceInput{display:none}
+ .dice-inspect{margin-inline:9px;gap:7px}
+ .dice-inspect output{column-gap:8px;font-size:13px}
+ #dicePanels .panel-title{padding-inline:13px}
+}
+@media(max-width:875px){
+ #diceControls{justify-content:center}
+ #diceAlphas{margin-inline:auto}
+ #diceControls .control{width:100%}
+ #diceControls button{flex:1}
+ #diceLegend{gap:5px 12px}
+}
+@media(max-width:620px){
+ #tabs{grid-template-columns:1fr .9fr 1.45fr}
+ #tabs button{font-size:clamp(11px,3.35vw,13px);white-space:nowrap}
+ #diceModels button{font-size:13px;gap:4px}
+ #diceModels span{font-size:11px}
+ #diceControls button{padding:4px;min-height:30px}
+ #diceAlphas button{font-size:12px;min-width:0}
+ #diceAlphas b{padding:0 5px}
+ #diceControls,#diceLegend{margin-bottom:10px}
+ #diceLegend{font-size:11px;padding:10px 5px;gap:5px 9px}
+ #diceLegend strong{font-size:12px}
+ #diceLegend svg{width:17px}
+ #dicePanels{gap:12px}
+ #dicePanels h2,#diceView h2{font-size:16px}
+ .dice-share{font-size:12px}
+ .dice-inspect{margin-bottom:9px}
+ .dice-inspect select{font-size:12px}
+ .dice-inspect output{font-size:12px;min-width:120px}
+ .dice-inspect small{font-size:11px}
+ #diceView .dice-results{padding:11px 9px}
+ #diceFinding{font-size:13px;padding:9px}
+ #diceView table,#diceView thead th{font-size:clamp(10px,2.95vw,13px)}
+ #diceView :is(td,th){padding:7px 3px}
+ #diceView .note{font-size:12px}
+ #diceView .text{font-size:12px;padding-inline:0}
+ #diceView th{white-space:normal}
+ #diceCells button{white-space:nowrap}
+ #diceView .obj-row{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:360px){
+ #diceModels button{flex-direction:column;gap:0}
+ #diceView :is(td,th){padding-inline:2px}
+ #diceAlphas b{padding:0 2px}
+}

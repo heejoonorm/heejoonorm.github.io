@@ -607,22 +607,25 @@ document.addEventListener("keydown",e=>{
 });
 
 let method="iql";
+const dice=initDice({mazeBase,X,Y,label,t});
 function navigation(scroll=true){
  ++task;
  const hash=location.hash.slice(1);
  const learn=["pretrain","comparison","sweep","bc","iql"].includes(hash);
+ const weights=dice.matches(hash);
  if(hash==="iql"||hash==="bc")method=hash;
  if(hash==="sweep")method="iql";
- view=learn?method:"maze";
- if(learn){movie.pause();stop()}
+ view=learn?method:weights?"dice":"maze";
+ if(learn||weights){movie.pause();stop()}
  if($("setup").open&&hash!=="setup")$("setup").close();
- $("environment").hidden=learn;
+ $("environment").hidden=learn||weights;
+ $("diceView").hidden=!weights;
  $("compareJump").hidden=!learn;
  $("trainingLoad").hidden=true;
  $("iqlView").hidden=!learn;
- $("demoContext").hidden=learn;
- $("langBtn").hidden=!learn;
- if(!learn)en=false;
+ $("demoContext").hidden=learn||weights;
+ $("langBtn").hidden=!learn&&!weights;
+ if(!learn&&!weights)en=false;
  document.documentElement.lang=en?"en":"ko";
  set("langBtn",en?"한국어":"EN");
  $("close").setAttribute("aria-label",t("닫기","Close"));
@@ -632,9 +635,12 @@ function navigation(scroll=true){
  set("toTop",t("맨 위로 ↑","Back to top ↑"));
  html("demoTab",icon("map")+t("환경과 시연","Maze & demos"));
  html("pretrainTab",icon("training")+"Offline Pretraining");
- pressed($("demoTab"),!learn);
+ html("diceTab",icon("weight")+"DICE ratio");
+ pressed($("demoTab"),!learn&&!weights);
+ pressed($("diceTab"),weights);
  pressed($("pretrainTab"),learn);
  if(learn){textLabels();configure()}
+ if(weights)dice.show(hash);
  if(hash==="setup"&&!$("setup").open)$("setup").showModal();
  if(!scroll)return;
  if(["comparison","sweep","turn","video"].includes(hash))$(hash).scrollIntoView();
