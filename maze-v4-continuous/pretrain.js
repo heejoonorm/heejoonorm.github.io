@@ -5,7 +5,10 @@ const goals=experiment.rows.map(r=>({name:r.goal,reward:r.reward,id:100*experime
 const cells=Array.from({length:256},(_,i)=>100*(1+(i>>4))+1+i%16);
 const centers=cells.filter(s=>!goals.some(g=>g.id===s));
 const actors=["gaussian","flow"], names=["Gaussian","Flow Matching"];
-const iq={cell:411,highlight:false,mode:"actor",tau:1,beta:4,actor:0,velocity:0,iql:200000,bc:100000};
+const iq={
+ cell:411,highlight:false,mode:"actor",actor:0,velocity:0,iql:200000,bc:100000,
+ tau:data.taus.indexOf("0.9"),beta:data.betas.indexOf("3.0")
+};
 let en=false, view="maze";
 const all=s=>Array.from(document.querySelectorAll(s));
 const pressed=(el,on)=>el.setAttribute("aria-pressed",String(on));
